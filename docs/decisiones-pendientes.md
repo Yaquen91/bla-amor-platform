@@ -12,6 +12,6 @@
 | D8 | Se conserva identidad Bla+Amor | Usuario: revisar el uso de las propuestas aportadas, confirmar el logo vigente y definir datos mínimos y recuperación del pedido invitado y alcance del acceso con Google. Inventario funcional disponible para revisión. |
 | D9 | Coexistencia durante evaluación | Dueño/proveedor: APIs/exportaciones, derechos, costo de soporte, RPO/RTO, continuidad sin conexión y criterios de piloto. Bloquea cualquier corte productivo. |
 
-**Aprobado el 29/11/2026:** Commerce Core propio y arquitectura del ADR-001. Repo local independiente y commit documental autorizados. Implementar Foundation requiere aprobación del usuario. [Plan](project-foundation-plan.md)
+**Aprobado el 29/11/2026:** Commerce Core propio y arquitectura del ADR-001. Repo local independiente y commit documental autorizados. Project Foundation aprobada por el usuario el 29/11/2026. Identity & Access requiere aprobación posterior. [Plan](project-foundation-plan.md)
 
 En la revisión se propone aprobar primero el alcance de los ensayos y las decisiones de inventario. Identidad aplicada y futura implementación requieren sus aprobaciones según etapa.

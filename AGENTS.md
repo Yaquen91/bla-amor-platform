@@ -2,7 +2,7 @@
 
 Este repositorio implementa la plataforma del producto de forma independiente. Seguí el Blueprint, ADR-001, roadmap y decisiones vigentes de docs/. La investigación y validación externa se coordinan con Product Lab.
 
-Implementá solo la etapa aprobada. Antes de cambiar reglas comerciales, permisos o alcance, registrá la decisión correspondiente. Hasta la aprobación de Project Foundation, el alcance de este repo es documental.
+Implementá solo la etapa aprobada. Antes de cambiar reglas comerciales, permisos o alcance, registrá la decisión correspondiente. Project Foundation está aprobada. Identity & Access requiere una aprobación posterior.
 
 - TypeScript estricto. Backend REST/OpenAPI como autoridad de reglas. Los clientes nunca acceden directamente a la base.
 - Ubicá cada escritura en su módulo dueño. Las operaciones comerciales críticas requieren transacciones, concurrencia, idempotencia y auditoría.

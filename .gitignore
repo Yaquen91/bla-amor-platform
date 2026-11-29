@@ -21,3 +21,5 @@ playwright/.cache/
 Thumbs.db
 .vscode/
 .idea/
+apps/api/src/generated/
+apps/storefront/next-env.d.ts

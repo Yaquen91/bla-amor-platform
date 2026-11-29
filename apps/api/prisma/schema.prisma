@@ -1,0 +1,20 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model FoundationCounter {
+  id String @id
+  units Int
+}
+
+model FoundationOperation {
+  id String @id
+  counterId String
+  units Int
+}

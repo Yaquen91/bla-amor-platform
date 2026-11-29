@@ -1,6 +1,6 @@
 # Project Foundation · Plan para aprobación
 
-**Estado:** READY WITH CONDITIONS para Foundation documental y técnica, pendiente de aprobación para implementar. Arquitectura ya aprobada. Preparación del repositorio y primer commit documental autorizados por separado.
+**Estado:** Project Foundation aprobada el 29/11/2026. Identity & Access requiere aprobación posterior. Arquitectura ya aprobada. Preparación del repositorio y primer commit documental autorizados por separado.
 
 ## Alcance propuesto después de aprobar
 
@@ -13,7 +13,7 @@ Stack preferente: Next.js y React storefront, React/Vite backoffice y POS, NestJ
 
 | Condición | Impacto y etapa | Responsable y acción |
 | --- | --- | --- |
-| Aprobación explícita de versión, repositorio y alcance | Alta, bloquea implementación Foundation | Usuario revisa plan y decide |
+| Aprobación explícita de versión, repositorio y alcance | Recibida para Foundation | Usuario aprobó el alcance en bla-amor-platform |
 | Compatibilidad y licencias | Alta, condiciona fijar dependencias | Ingeniería verifica antes del lockfile |
 | Prisma y PostgreSQL | Alta, bloquea elección de persistencia y stock | Ingeniería ejecuta prueba técnica y documenta alternativas |
 | Reglas de stock y operación | Alta, bloquea módulos afectados, no Foundation | Negocio revisa decisiones pendientes antes de etapa |
