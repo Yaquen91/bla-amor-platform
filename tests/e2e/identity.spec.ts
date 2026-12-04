@@ -26,14 +26,14 @@ test('el administrador entra, conserva su sesión y pierde acceso al salir', asy
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Administración', exact: true }),
+    page.getByRole('heading', { name: 'Pedidos', exact: true }),
   ).toBeVisible();
   expect(await (await page.request.get(endpoint)).json()).toMatchObject({
     role: 'administrator',
   });
   await page.reload();
   await expect(
-    page.getByRole('heading', { name: 'Administración', exact: true }),
+    page.getByRole('heading', { name: 'Pedidos', exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(
