@@ -18,6 +18,6 @@ Verifiqué metadatos de npm, engines y peers antes de instalar. Fijé TS 6 porqu
 | Prisma sobre PostgreSQL 17.12 | Migración aplicada y segundo deploy sin diferencias pendientes. Esquema experimental, no comercial |
 | Persistencia | 4/4: atomicidad, rollback, dos conexiones por la última unidad e idempotencia con validación de payload |
 | Playwright + Chrome | 5/5: tres interfaces contra NestJS, Swagger JSON y readiness respaldado por PostgreSQL |
-| Docker Compose | Archivo preparado y servicio limitado a loopback. Arranque no ejecutado en este equipo porque Docker no está instalado y WSL no está habilitado. La prueba real de PostgreSQL se ejecutó con binarios portátiles verificados. El workflow incluye el chequeo de Compose cuando se ejecute en un runner con Docker |
+| Docker Compose | Validado el 04/12/2026 con Docker Desktop 4.101.0, motor Linux 29.10.1 y Compose v5.8.1. PostgreSQL 17.12 inició y quedó saludable. Se aplicó la migración, la segunda ejecución no encontró cambios pendientes y pasaron las cuatro pruebas de persistencia en el contenedor. |
 
-Antes de cerrar el DoD, ejecutar docker compose up -d --wait, pnpm db:deploy y las pruebas dependientes de PostgreSQL sobre el contenedor en un entorno que disponga de Docker. La siguiente etapa requiere autorización explícita. Antes de Identity & Access, acordar un proveedor o biblioteca consolidada, condiciones de login con Google y matriz de permisos por recurso.
+La siguiente etapa requiere autorización explícita. Antes de Identity & Access, acordar un proveedor o biblioteca consolidada, condiciones de login con Google y matriz de permisos por recurso.
