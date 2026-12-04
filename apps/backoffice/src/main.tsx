@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Administrator } from '@bla-amor/contracts';
+import './login.css';
 
 const api = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3001';
 
@@ -80,10 +81,10 @@ function Backoffice() {
   }
 
   return (
-    <main>
-      <h1>Bla+Amor · Backoffice</h1>
+    <main className={admin ? undefined : 'login-page'}>
       {admin ? (
         <>
+          <h1>-Bla +Amor · Backoffice</h1>
           <h2>Administración</h2>
           <p>{admin.email}</p>
           <button type="button" disabled={busy} onClick={signOut}>
@@ -91,8 +92,11 @@ function Backoffice() {
           </button>
         </>
       ) : (
-        <form onSubmit={signIn}>
-          <h2>Ingresar al backoffice</h2>
+        <form className="login-card" onSubmit={signIn} aria-busy={busy}>
+          <p className="login-brand">
+            -Bla <span>+</span>Amor
+          </p>
+          <h1>Ingresar al backoffice</h1>
           <p>
             <label>
               Correo electrónico{' '}
@@ -118,9 +122,10 @@ function Backoffice() {
           <button type="submit" disabled={busy}>
             Iniciar sesión
           </button>
+          {error && <p role="alert">{error}</p>}
         </form>
       )}
-      {error && <p role="alert">{error}</p>}
+      {admin && error && <p role="alert">{error}</p>}
     </main>
   );
 }
