@@ -1,36 +1,130 @@
 import { createRoot } from 'react-dom/client';
-import { useState } from 'react';
-import { fetchFoundationStatus } from '@bla-amor/contracts';
+import { useEffect, useState, type FormEvent } from 'react';
+import type { Administrator } from '@bla-amor/contracts';
 
-function FoundationScreen() {
-  const [status, setStatus] = useState('Sin comprobar');
-  const [pending, setPending] = useState(false);
+const api = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3001';
 
-  async function checkApi() {
-    setPending(true);
+function call(path: string, body?: object) {
+  return fetch(new URL(path, api), {
+    credentials: 'include',
+    cache: 'no-store',
+    ...(body === undefined
+      ? {}
+      : {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+  });
+}
+
+async function loadAdministrator(): Promise<Administrator | null> {
+  const result = await call('/admin/me');
+  if (result.status === 401 || result.status === 403) return null;
+  if (!result.ok) throw new Error('API no disponible');
+  return result.json() as Promise<Administrator>;
+}
+
+function Backoffice() {
+  const [admin, setAdmin] = useState<Administrator | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    void loadAdministrator()
+      .then(setAdmin)
+      .catch(() => setError('No se pudo comprobar la sesión.'))
+      .finally(() => setBusy(false));
+  }, []);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
     try {
-      const data = await fetchFoundationStatus(
-        import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3001',
-      );
-      setStatus(`API conectada: ${data.service}`);
+      const result = await call('/api/auth/sign-in/email', {
+        email: form.get('email'),
+        password: form.get('password'),
+      });
+      if (!result.ok) {
+        setError(
+          result.status === 429
+            ? 'Demasiados intentos. Esperá y volvé a probar.'
+            : 'No se pudo iniciar sesión.',
+        );
+        return;
+      }
+      const administrator = await loadAdministrator();
+      setAdmin(administrator);
+      if (!administrator) setError('La cuenta no tiene acceso administrativo.');
     } catch {
-      setStatus('No se pudo conectar con la API.');
+      setError('No se pudo conectar con la API.');
     } finally {
-      setPending(false);
+      setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await call('/api/auth/sign-out', {});
+      if (!result.ok) throw new Error('Error de cierre');
+      setAdmin(null);
+    } catch {
+      setError('No se pudo cerrar la sesión. Volvé a intentar.');
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <main>
       <h1>Bla+Amor · Backoffice</h1>
-      <button type="button" onClick={checkApi} disabled={pending}>
-        Comprobar API
-      </button>
-      <p role="status">{pending ? 'Comprobando…' : status}</p>
+      {admin ? (
+        <>
+          <h2>Administración</h2>
+          <p>{admin.email}</p>
+          <button type="button" disabled={busy} onClick={signOut}>
+            Cerrar sesión
+          </button>
+        </>
+      ) : (
+        <form onSubmit={signIn}>
+          <h2>Ingresar al backoffice</h2>
+          <p>
+            <label>
+              Correo electrónico{' '}
+              <input
+                name="email"
+                type="email"
+                autoComplete="username"
+                required
+              />
+            </label>
+          </p>
+          <p>
+            <label>
+              Contraseña{' '}
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+              />
+            </label>
+          </p>
+          <button type="submit" disabled={busy}>
+            Iniciar sesión
+          </button>
+        </form>
+      )}
+      {error && <p role="alert">{error}</p>}
     </main>
   );
 }
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Falta el contenedor de la aplicación.');
-createRoot(root).render(<FoundationScreen />);
+createRoot(root).render(<Backoffice />);

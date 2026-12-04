@@ -33,3 +33,18 @@ Migraciones versionadas y aplicadas con `migrate deploy`. El ensayo de persisten
 
 
 [Registro de versiones y validación](docs/foundation-validation.md).
+
+## Acceso administrativo local
+
+Identity & Access incluye una cuenta administradora de prueba. En el .env local configurá AUTH_SECRET con un valor aleatorio de 32 caracteres o más (por ejemplo, generá uno con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`), LOCAL_ADMIN_EMAIL con una cuenta ficticia como admin@example.test y LOCAL_ADMIN_PASSWORD con una contraseña de prueba de al menos 12 caracteres.
+
+Con PostgreSQL activo, ejecutá:
+
+```powershell
+pnpm.cmd db:deploy
+pnpm.cmd --filter '@bla-amor/api...' build
+pnpm.cmd --filter '@bla-amor/api' auth:provision
+pnpm.cmd dev
+```
+
+Abrí http://127.0.0.1:5173 y usá la cuenta local que configuraste. El alta solo se ejecuta desde consola, sobre la base local bla_foundation y con correo @example.test. Se rechaza si ya existe una cuenta. Luego del alta podés quitar LOCAL_ADMIN_PASSWORD del .env para el uso normal. Si corrés las pruebas E2E, volvé a pasar LOCAL_ADMIN_EMAIL y LOCAL_ADMIN_PASSWORD en el entorno de esa sesión y usá una cuenta de prueba previamente creada.

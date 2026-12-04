@@ -24,3 +24,9 @@ export async function fetchFoundationStatus(
     throw new Error('La respuesta de la API no coincide con el contrato.');
   return { service: data.service, stage: data.stage };
 }
+
+export interface Administrator {
+  id: string;
+  email: string;
+  role: 'administrator';
+}

@@ -2,6 +2,9 @@ import 'reflect-metadata';
 import {
   Controller,
   Get,
+  Headers,
+  UnauthorizedException,
+  ForbiddenException,
   Module,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -10,12 +13,49 @@ import { ApiOkResponse, DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { foundationRoute, type FoundationStatus } from '@bla-amor/contracts';
 import { config } from 'dotenv';
 import { resolve } from 'node:path';
+import { toNodeHandler } from 'better-auth/node';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createIdentity } from './identity.js';
 import { createDatabase } from './database.js';
 
 config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
 const db = process.env.DATABASE_URL
   ? createDatabase(process.env.DATABASE_URL)
   : undefined;
+
+const defaults =
+  'http://localhost:3000,http://localhost:5173,http://localhost:5174,http://127.0.0.1:3000,http://127.0.0.1:5173,http://127.0.0.1:5174';
+const origins = (process.env.WEB_ORIGINS || defaults)
+  .split(',')
+  .map((value) => value.trim());
+const identity =
+  db && process.env.AUTH_SECRET
+    ? createIdentity(
+        db,
+        process.env.AUTH_SECRET,
+        process.env.AUTH_BASE_URL || 'http://127.0.0.1:3001',
+        origins,
+      )
+    : undefined;
+
+@Controller('admin')
+class AdminController {
+  @Get('me')
+  async me(@Headers('cookie') cookie?: string) {
+    if (!identity)
+      throw new ServiceUnavailableException('Identity not configured');
+    const current = await identity.api.getSession({
+      headers: new globalThis.Headers(cookie ? { cookie } : {}),
+    });
+    if (!current) throw new UnauthorizedException();
+    if (current.user.role !== 'administrator') throw new ForbiddenException();
+    return {
+      id: current.user.id,
+      email: current.user.email,
+      role: 'administrator',
+    };
+  }
+}
 
 @Controller()
 class FoundationController {
@@ -51,18 +91,28 @@ class FoundationController {
   }
 }
 
-@Module({ controllers: [FoundationController] })
+@Module({ controllers: [FoundationController, AdminController] })
 class FoundationModule {}
 
 async function bootstrap() {
   const app = await NestFactory.create(FoundationModule);
-  const defaults =
-    'http://localhost:3000,http://localhost:5173,http://localhost:5174,http://127.0.0.1:3000,http://127.0.0.1:5173,http://127.0.0.1:5174';
-  app.enableCors({
-    origin: (process.env.WEB_ORIGINS || defaults)
-      .split(',')
-      .map((value) => value.trim()),
-  });
+  app.enableCors({ origin: origins, credentials: true });
+  if (identity) {
+    const handler = toNodeHandler(identity);
+    app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+      const path = req.url?.split('?')[0];
+      if (!path?.startsWith('/api/auth/')) return next();
+      if (
+        req.method !== 'POST' ||
+        !['/api/auth/sign-in/email', '/api/auth/sign-out'].includes(path)
+      ) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      void handler(req, res);
+    });
+  }
   const swagger = new DocumentBuilder()
     .setTitle('Bla+Amor Platform')
     .setVersion('0.1.0')

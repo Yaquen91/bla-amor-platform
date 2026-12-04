@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 
 for (const [app, port] of [
   ['storefront', 3000],
-  ['backoffice', 5173],
   ['POS', 5174],
 ] as const) {
   test(`${app} consulta la API`, async ({ page }) => {

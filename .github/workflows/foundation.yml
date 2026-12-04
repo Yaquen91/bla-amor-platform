@@ -27,6 +27,13 @@ jobs:
       - run: pnpm db:deploy && pnpm db:deploy && pnpm db:status
       - run: pnpm test:db
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - name: Probar acceso con cuenta local ficticia
+        shell: bash
+        run: |
+          export AUTH_SECRET="$(openssl rand -hex 32)"
+          export LOCAL_ADMIN_EMAIL=admin@example.test
+          export LOCAL_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          pnpm --filter @bla-amor/api auth:provision
+          pnpm test:e2e
       - if: always()
         run: docker compose down
