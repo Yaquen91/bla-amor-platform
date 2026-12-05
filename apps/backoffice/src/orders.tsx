@@ -5,6 +5,7 @@ type Payment = 'Transferencia' | 'Pago en local';
 
 interface Order {
   id: number;
+  reviewed: boolean;
   createdAt: string;
   shipping: 'Envío por moto' | 'El cliente retira en el local';
   payment: Payment;
@@ -15,6 +16,7 @@ interface Order {
 const initialOrders: Order[] = [
   {
     id: 1044,
+    reviewed: false,
     createdAt: '2026-12-04T19:33:00Z',
     shipping: 'Envío por moto',
     payment: 'Transferencia',
@@ -23,6 +25,7 @@ const initialOrders: Order[] = [
   },
   {
     id: 1042,
+    reviewed: true,
     createdAt: '2026-12-04T19:29:00Z',
     shipping: 'El cliente retira en el local',
     payment: 'Transferencia',
@@ -56,6 +59,17 @@ export function Orders({
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState<Order | null>(null);
   const visible = orders.filter(({ id }) => String(id).includes(query.trim()));
+
+  function openOrder(order: Order) {
+    setOrders((current) =>
+      current.map((item) =>
+        item.id === order.id && !item.reviewed
+          ? { ...item, reviewed: true }
+          : item,
+      ),
+    );
+    setSelected(order);
+  }
 
   function update(payment: Payment, units: number, reason: string) {
     if (!selected) return;
@@ -137,11 +151,17 @@ export function Orders({
               </thead>
               <tbody>
                 {visible.map((order) => (
-                  <tr key={order.id}>
+                  <tr
+                    key={order.id}
+                    className={order.reviewed ? undefined : 'order-unreviewed'}
+                  >
                     <th scope="row">
-                      <button type="button" onClick={() => setSelected(order)}>
+                      <button type="button" onClick={() => openOrder(order)}>
                         #{order.id}
                       </button>
+                      {!order.reviewed && (
+                        <span className="order-new-label">Nuevo</span>
+                      )}
                     </th>
                     <td>
                       <time dateTime={order.createdAt}>

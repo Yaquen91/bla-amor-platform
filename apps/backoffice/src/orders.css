@@ -211,3 +211,15 @@ body:has(.orders-shell) {
 .orders-table-scroll time {
   white-space: nowrap;
 }
+
+.orders-table .order-unreviewed {
+  background: #edf7ee;
+}
+
+.order-new-label {
+  display: inline-block;
+  margin-inline-start: 6px;
+  color: #245834;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
