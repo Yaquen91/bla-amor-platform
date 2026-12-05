@@ -96,7 +96,11 @@ export function Orders({
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState<Order | null>(null);
-  const [printing, setPrinting] = useState<Order | null>(null);
+  const [printing, setPrinting] = useState<{
+    order: Order;
+    documentType: 'order' | 'shipping';
+  } | null>(null);
+  const [section, setSection] = useState('Pedidos');
   const visible = orders.filter(({ id }) => String(id).includes(query.trim()));
 
   function openOrder(order: Order) {
@@ -145,16 +149,17 @@ export function Orders({
   if (printing) {
     return (
       <OrderPrint
-        id={printing.id}
-        date={orderDate.format(new Date(printing.createdAt))}
-        payment={printing.payment}
-        shipping={printing.shipping}
+        id={printing.order.id}
+        documentType={printing.documentType}
+        date={orderDate.format(new Date(printing.order.createdAt))}
+        payment={printing.order.payment}
+        shipping={printing.order.shipping}
         lines={[
           {
             product: 'Remera básica',
             size: 'M',
             color: 'Negro',
-            quantity: printing.units,
+            quantity: printing.order.units,
             unitPrice,
           },
           ...printPreviewVariants,
@@ -171,13 +176,49 @@ export function Orders({
           -Bla <span>+</span>Amor
         </strong>
         <nav aria-label="Backoffice">
-          <span aria-current="page">Pedidos</span>
+          <button
+            type="button"
+            aria-current={section === 'Pedidos' ? 'page' : undefined}
+            onClick={() => setSection('Pedidos')}
+          >
+            Pedidos
+          </button>
+          <details>
+            <summary>Productos</summary>
+            {['Todos los productos', 'Nuevo producto'].map((label) => (
+              <button
+                key={label}
+                type="button"
+                aria-current={section === label ? 'page' : undefined}
+                onClick={() => setSection(label)}
+              >
+                {label}
+              </button>
+            ))}
+          </details>
+          <details>
+            <summary>Datos del catálogo</summary>
+            {[
+              'Todos los talles',
+              'Todos los estampados',
+              'Todos los colores',
+            ].map((label) => (
+              <button
+                key={label}
+                type="button"
+                aria-current={section === label ? 'page' : undefined}
+                onClick={() => setSection(label)}
+              >
+                {label}
+              </button>
+            ))}
+          </details>
         </nav>
       </aside>
       <section className="orders-content">
         <header className="orders-header">
           <div>
-            <h1>Pedidos</h1>
+            <h1>{section}</h1>
             <p>Administración · Vista de prueba con datos ficticios</p>
           </div>
           <button type="button" disabled={busy} onClick={() => void signOut()}>
@@ -185,68 +226,114 @@ export function Orders({
           </button>
         </header>
         <p role="status">{status}</p>
-        <div className="orders-table">
-          <label>
-            Buscar por número{' '}
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
-          <div
-            className="orders-table-scroll"
-            role="region"
-            aria-label="Listado de pedidos"
-            tabIndex={0}
-          >
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Pedido</th>
-                  <th scope="col">Fecha y hora</th>
-                  <th scope="col">Método de pago</th>
-                  <th scope="col">Método de envío</th>
-                  <th scope="col">Total</th>
-                  <th scope="col">Impresión</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((order) => (
-                  <tr
-                    key={order.id}
-                    className={order.reviewed ? undefined : 'order-unreviewed'}
-                  >
-                    <th scope="row">
-                      <button type="button" onClick={() => openOrder(order)}>
-                        #{order.id}
-                      </button>
-                      {!order.reviewed && (
-                        <span className="order-new-label">Nuevo</span>
-                      )}
-                    </th>
-                    <td>
-                      <time dateTime={order.createdAt}>
-                        {orderDate.format(new Date(order.createdAt))}
-                      </time>
-                    </td>
-                    <td>{order.payment}</td>
-                    <td>{order.shipping}</td>
-                    <td>
-                      {money.format(order.units * unitPrice + extraTotal)}
-                    </td>
-                    <td>
-                      <button type="button" onClick={() => setPrinting(order)}>
-                        Ficha A4
-                      </button>
-                    </td>
+        {section === 'Pedidos' ? (
+          <div className="orders-table">
+            <label>
+              Buscar por número{' '}
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <div
+              className="orders-table-scroll"
+              role="region"
+              aria-label="Listado de pedidos"
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Impresión</th>
+                    <th scope="col">Pedido</th>
+                    <th scope="col">Fecha y hora</th>
+                    <th scope="col">Método de pago</th>
+                    <th scope="col">Método de envío</th>
+                    <th scope="col">Total</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {visible.map((order) => (
+                    <tr
+                      key={order.id}
+                      className={
+                        order.reviewed ? undefined : 'order-unreviewed'
+                      }
+                    >
+                      <td>
+                        <div className="order-print-buttons">
+                          <button
+                            type="button"
+                            aria-label={`Imprimir pedido #${order.id}`}
+                            title="Imprimir pedido"
+                            onClick={() =>
+                              setPrinting({ order, documentType: 'order' })
+                            }
+                          >
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.7"
+                            >
+                              <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1" />
+                            </svg>
+                          </button>
+                          {order.shipping !==
+                            'El cliente retira en el local' && (
+                            <button
+                              type="button"
+                              aria-label={`Imprimir envío del pedido #${order.id}`}
+                              title="Imprimir envío"
+                              onClick={() =>
+                                setPrinting({ order, documentType: 'shipping' })
+                              }
+                            >
+                              <svg
+                                aria-hidden="true"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.7"
+                              >
+                                <path d="M3 5h12v12H3zM15 9h4l3 4v4h-7z" />
+                                <circle cx="7" cy="18" r="2" fill="white" />
+                                <circle cx="18" cy="18" r="2" fill="white" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                      <th scope="row">
+                        <button type="button" onClick={() => openOrder(order)}>
+                          #{order.id}
+                        </button>
+                        {!order.reviewed && (
+                          <span className="order-new-label">Nuevo</span>
+                        )}
+                      </th>
+                      <td>
+                        <time dateTime={order.createdAt}>
+                          {orderDate.format(new Date(order.createdAt))}
+                        </time>
+                      </td>
+                      <td>{order.payment}</td>
+                      <td>{order.shipping}</td>
+                      <td>
+                        {money.format(order.units * unitPrice + extraTotal)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {visible.length === 0 && <p>No hay pedidos que coincidan.</p>}
           </div>
-          {visible.length === 0 && <p>No hay pedidos que coincidan.</p>}
-        </div>
+        ) : (
+          <p>Esta sección se habilitará en la etapa de Catálogo.</p>
+        )}
       </section>
       {selected && (
         <OrderEditor

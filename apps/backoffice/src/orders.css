@@ -229,3 +229,49 @@ body:has(.orders-shell) {
   font-size: 0.75rem;
   font-weight: 600;
 }
+
+.order-print-buttons {
+  display: flex;
+  gap: 4px;
+}
+.order-print-buttons button {
+  display: grid;
+  min-width: 44px;
+  place-items: center;
+  padding: 6px;
+}
+.order-print-buttons svg {
+  width: 20px;
+  height: 20px;
+}
+.orders-sidebar nav {
+  display: grid;
+  align-items: start;
+  gap: 6px;
+}
+.orders-sidebar nav button {
+  width: 100%;
+  text-align: start;
+}
+.orders-sidebar nav button[aria-current='page'] {
+  background: #fae9ec;
+  color: #a80023;
+  border-color: transparent;
+  font-weight: 700;
+}
+.orders-sidebar nav details button {
+  margin-top: 5px;
+}
+.orders-sidebar nav summary {
+  cursor: pointer;
+  padding: 10px 4px;
+  font-weight: 650;
+}
+@media (max-width: 650px) {
+  .orders-sidebar {
+    display: block;
+  }
+  .orders-sidebar nav {
+    margin-top: 10px;
+  }
+}
