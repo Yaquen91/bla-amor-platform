@@ -51,6 +51,13 @@ function policy(value: unknown): Policy {
 export function calculateReserve(counted: number, value: Policy) {
   return value.enabled ? Math.floor((counted * value.percentage) / 100) : 0;
 }
+function colorHex(value: unknown) {
+  if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value))
+    throw new BadRequestException(
+      'Ingresá un hexadecimal de seis dígitos, por ejemplo #6B422F.',
+    );
+  return value.toUpperCase();
+}
 const kindNames = ['size', 'color', 'pattern'];
 
 export function createCatalogController(
@@ -118,6 +125,7 @@ export function createCatalogController(
             kind,
             name,
             image,
+            hex: kind === 'color' ? colorHex(input.hex) : null,
             position: integer(input.position ?? 0, 0, 10000),
           },
         })
@@ -126,6 +134,23 @@ export function createCatalogController(
             throw new ConflictException('Ese valor ya existe en Catálogo.');
           throw error;
         });
+    }
+
+    @Patch('colors/:id')
+    async color(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Param('id') id: string,
+      @Body('hex') hex: unknown,
+    ) {
+      const { db } = await access(cookie, origin ?? '');
+      const result = await db.catalogAttribute.updateMany({
+        where: { id, kind: 'color' },
+        data: { hex: colorHex(hex) },
+      });
+      if (!result.count)
+        throw new BadRequestException('El color ya no está disponible.');
+      return { updated: true };
     }
 
     @Post('products')

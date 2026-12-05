@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Param,
+  NotFoundException,
   Patch,
   Post,
   Body,
@@ -285,9 +286,56 @@ const CatalogController = createCatalogController(
   origins,
 );
 
+@Controller('catalog/products')
+class StoreProductController {
+  @Get(':id')
+  async product(@Param('id') id: string) {
+    if (!db || process.env.NODE_ENV === 'production')
+      throw new NotFoundException();
+    const product = await db.catalogProduct.findFirst({
+      where: { id, web: true },
+      select: {
+        name: true,
+        description: true,
+        priceCents: true,
+        promotionalCents: true,
+        variants: {
+          select: {
+            id: true,
+            sizeId: true,
+            patternId: true,
+            colorId: true,
+            counted: true,
+            reserve: true,
+            priceCents: true,
+          },
+        },
+      },
+    });
+    if (!product) throw new NotFoundException();
+    const ids = product.variants.flatMap(({ sizeId, colorId, patternId }) =>
+      patternId ? [sizeId, colorId, patternId] : [sizeId, colorId],
+    );
+    const attributes = await db.catalogAttribute.findMany({
+      where: { id: { in: ids } },
+      orderBy: [{ position: 'asc' }, { name: 'asc' }],
+      select: { id: true, kind: true, name: true, hex: true, image: true },
+    });
+    return {
+      ...product,
+      attributes,
+      variants: product.variants.map(({ counted, reserve, ...variant }) => ({
+        ...variant,
+        available: counted > reserve,
+      })),
+    };
+  }
+}
+
 @Module({
   controllers: [
     CatalogController,
+    StoreProductController,
     StaffController,
     FoundationController,
     AdminController,

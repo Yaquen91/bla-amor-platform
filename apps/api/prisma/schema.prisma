@@ -90,6 +90,7 @@ model CatalogAttribute {
   kind String
   name String
   image String?
+  hex String?
   position Int @default(0)
   @@unique([kind, name])
 }

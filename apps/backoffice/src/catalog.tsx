@@ -1,8 +1,45 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import './shipping-methods.css';
 
+import { ColorChip } from './color-chip';
+
 type Kind = 'size' | 'color' | 'pattern';
-type Attribute = { id: string; kind: Kind; name: string; image?: string };
+
+type Attribute = {
+  id: string;
+  kind: Kind;
+  name: string;
+  image?: string;
+  hex?: string | null;
+};
+
+function ToneFields({ initial = '#FFFFFF' }: { initial?: string }) {
+  const [hex, setHex] = useState(initial);
+  return (
+    <>
+      <label>
+        Tono
+        <input
+          type="color"
+          value={/^#[0-9a-f]{6}$/i.test(hex) ? hex : '#ffffff'}
+          onChange={(event) => setHex(event.target.value.toUpperCase())}
+        />
+      </label>
+      <label>
+        Hexadecimal
+        <input
+          name="hex"
+          placeholder="#6B422F"
+          pattern="#[0-9A-Fa-f]{6}"
+          maxLength={7}
+          required
+          value={hex}
+          onChange={(event) => setHex(event.target.value)}
+        />
+      </label>
+    </>
+  );
+}
 type Variant = {
   id: string;
   sku: string;
@@ -135,6 +172,20 @@ export function CatalogPage({ section }: { section: string }) {
     }
   }
 
+  const [editingColor, setEditingColor] = useState<Attribute>();
+  const [attributeVersion, setAttributeVersion] = useState(0);
+
+  function editTone(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingColor) return;
+    const hex = new FormData(event.currentTarget).get('hex');
+    void run(async () => {
+      await request('/colors/' + editingColor.id, 'PATCH', { hex });
+      setData(await request<Catalog>());
+      setEditingColor(undefined);
+    }, 'Tono actualizado.');
+  }
+
   function addAttribute(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -144,10 +195,12 @@ export function CatalogPage({ section }: { section: string }) {
       await request('/attributes', 'POST', {
         kind,
         name: fields.get('name'),
+        hex: fields.get('hex'),
         position: Number(fields.get('position') ?? 0),
         image: file instanceof File && file.size ? await imageData(file) : null,
       });
       form.reset();
+      setAttributeVersion((current) => current + 1);
       setData(await request<Catalog>());
     }, 'Valor agregado al catálogo.');
   }
@@ -212,8 +265,10 @@ export function CatalogPage({ section }: { section: string }) {
             <fieldset disabled={busy}>
               <div className="shipping-fields">
                 <label>
-                  {kinds[kind]} <input name="name" required maxLength={80} />
+                  {kind === 'color' ? 'Nombre' : kinds[kind]}{' '}
+                  <input name="name" required maxLength={80} />
                 </label>
+                {kind === 'color' && <ToneFields key={attributeVersion} />}
                 {kind === 'size' && (
                   <label>
                     Orden{' '}
@@ -239,16 +294,51 @@ export function CatalogPage({ section }: { section: string }) {
                   </label>
                 )}
               </div>
-              <button className="shipping-primary">Agregar</button>
+              <div className="shipping-form-actions">
+                <button className="shipping-primary">Agregar</button>
+              </div>
             </fieldset>
           </form>
-          <ul>
+          {editingColor && (
+            <form onSubmit={editTone} key={editingColor.id}>
+              <fieldset disabled={busy}>
+                <legend>Tono de {editingColor.name}</legend>
+                <div className="shipping-fields">
+                  <ToneFields initial={editingColor.hex ?? '#FFFFFF'} />
+                </div>
+                <div className="shipping-form-actions">
+                  <button
+                    type="button"
+                    onClick={() => setEditingColor(undefined)}
+                  >
+                    Cancelar
+                  </button>
+                  <button className="shipping-primary">Guardar tono</button>
+                </div>
+              </fieldset>
+            </form>
+          )}
+          <ul className="catalog-values">
             {values(kind).map((value) => (
               <li key={value.id}>
                 {value.image && (
                   <img src={value.image} alt="" width={40} height={40} />
                 )}{' '}
-                {value.name}
+                {kind === 'color' ? (
+                  <ColorChip name={value.name} hex={value.hex} />
+                ) : (
+                  value.name
+                )}
+                {kind === 'color' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={'Editar tono de ' + value.name}
+                    onClick={() => setEditingColor(value)}
+                  >
+                    {value.hex ? 'Editar tono' : 'Asignar tono'}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -444,6 +534,21 @@ export function CatalogPage({ section }: { section: string }) {
                 {product.code} · {product.web ? 'Web habilitada' : 'Web oculta'}{' '}
                 · {product.pos ? 'POS habilitado' : 'POS oculto'}
               </p>
+              {product.web && (
+                <p>
+                  <a
+                    href={
+                      new URL(
+                        '/productos/' + product.id,
+                        import.meta.env.VITE_STOREFRONT_BASE_URL ||
+                          'http://127.0.0.1:3000',
+                      ).href
+                    }
+                  >
+                    Ver ficha en la tienda local
+                  </a>
+                </p>
+              )}
               <div
                 className="orders-table-scroll"
                 tabIndex={0}
@@ -471,16 +576,21 @@ export function CatalogPage({ section }: { section: string }) {
                       <tr key={row.id}>
                         <td>{row.sku}</td>
                         <td>
-                          {[
-                            label(row.sizeId),
-                            label(row.patternId),
-                            label(row.colorId),
-                          ]
+                          {[label(row.sizeId), label(row.patternId)]
                             .filter(Boolean)
-                            .join(' / ')}
+                            .join(' / ')}{' '}
+                          <ColorChip
+                            name={label(row.colorId) ?? '—'}
+                            hex={
+                              data.attributes.find(
+                                (value) => value.id === row.colorId,
+                              )?.hex
+                            }
+                          />
                         </td>
                         <td>
                           <form
+                            className="catalog-count-form"
                             key={row.counted}
                             onSubmit={(event) => {
                               event.preventDefault();

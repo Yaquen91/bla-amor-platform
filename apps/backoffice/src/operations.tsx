@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import './orders.css';
+import { ColorChip } from './color-chip';
 import './shipping-methods.css';
 
 export const operations = {
@@ -16,6 +17,7 @@ const variants = [
     product: 'BABUCHA ALADIN JEAN',
     size: 'M',
     color: 'Azul',
+    hex: '#263F79',
     print: null,
     quantity: 2,
   },
@@ -24,6 +26,7 @@ const variants = [
     product: 'Vestido de muestra',
     size: 'Único',
     color: 'Negro',
+    hex: '#272526',
     print: 'Floral',
     quantity: 1,
   },
@@ -91,16 +94,20 @@ export function Operations({
             </tr>
           </thead>
           <tbody>
-            {visible.map(({ id, product, size, color, print, quantity }) => (
-              <tr key={id}>
-                <td>{product}</td>
-                <td>{id}</td>
-                <td>{size}</td>
-                <td>{print ?? '—'}</td>
-                <td>{color}</td>
-                <td>{quantity}</td>
-              </tr>
-            ))}
+            {visible.map(
+              ({ id, product, size, color, hex, print, quantity }) => (
+                <tr key={id}>
+                  <td>{product}</td>
+                  <td>{id}</td>
+                  <td>{size}</td>
+                  <td>{print ?? '—'}</td>
+                  <td>
+                    <ColorChip name={color} hex={hex} />
+                  </td>
+                  <td>{quantity}</td>
+                </tr>
+              ),
+            )}
           </tbody>
         </table>
       </div>
