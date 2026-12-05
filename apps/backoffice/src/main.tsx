@@ -50,11 +50,19 @@ function Backoffice() {
         password: form.get('password'),
       });
       if (!result.ok) {
-        setError(
-          result.status === 429
-            ? 'Demasiados intentos. Esperá y volvé a probar.'
-            : 'No se pudo iniciar sesión.',
-        );
+        if (result.status === 429) {
+          setError('Demasiados intentos. Esperá y volvé a probar.');
+        } else if (result.status === 401) {
+          setError('El correo o la contraseña son incorrectos.');
+        } else if (result.status === 404 || result.status >= 500) {
+          setError(
+            'El servicio de acceso no está disponible. Verificá que PostgreSQL esté activo y volvé a intentar.',
+          );
+        } else {
+          setError(
+            'No se pudo validar el acceso. Revisá los datos e intentá de nuevo.',
+          );
+        }
         return;
       }
       const administrator = await loadAdministrator();

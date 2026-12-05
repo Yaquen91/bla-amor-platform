@@ -21,7 +21,7 @@ test('el administrador entra, conserva su sesión y pierde acceso al salir', asy
   await page.getByLabel('Contraseña').fill('incorrecta-de-prueba');
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page.getByRole('alert')).toHaveText(
-    'No se pudo iniciar sesión.',
+    'El correo o la contraseña son incorrectos.',
   );
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
