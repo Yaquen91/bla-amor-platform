@@ -84,18 +84,31 @@
   cursor: pointer;
 }
 
-.catalog-values {
+.catalog-sections {
   display: grid;
-  gap: 0.625rem;
-  padding: 0;
-  list-style: none;
+  gap: 1rem;
 }
 
-.catalog-values li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem;
+.catalog-card {
+  min-width: 0;
+}
+
+.catalog-card h2 {
+  margin-block: 0 1rem;
+}
+
+.catalog-attributes-table tbody th {
+  font-weight: 500;
+}
+
+.catalog-attributes-table td:last-child button {
+  white-space: nowrap;
+}
+
+.catalog-thumbnail {
+  display: block;
+  object-fit: cover;
+  border-radius: 6px;
 }
 
 .catalog-count-form {

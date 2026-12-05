@@ -10,6 +10,7 @@ type Attribute = {
   kind: Kind;
   name: string;
   image?: string;
+  position: number;
   hex?: string | null;
 };
 
@@ -253,14 +254,21 @@ export function CatalogPage({ section }: { section: string }) {
   }
 
   return (
-    <section className="orders-table shipping-methods" aria-busy={busy}>
+    <section
+      className={
+        kind && data
+          ? 'catalog-sections shipping-methods'
+          : 'orders-table shipping-methods'
+      }
+      aria-busy={busy}
+    >
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {!data ? (
         busy && <p>Cargando catálogo…</p>
       ) : kind ? (
         <>
-          <form onSubmit={addAttribute}>
+          <form className="orders-table catalog-card" onSubmit={addAttribute}>
             <h2>Agregar {kinds[kind].toLocaleLowerCase('es-AR')}</h2>
             <fieldset disabled={busy}>
               <div className="shipping-fields">
@@ -299,49 +307,113 @@ export function CatalogPage({ section }: { section: string }) {
               </div>
             </fieldset>
           </form>
-          {editingColor && (
-            <form onSubmit={editTone} key={editingColor.id}>
-              <fieldset disabled={busy}>
-                <legend>Tono de {editingColor.name}</legend>
-                <div className="shipping-fields">
-                  <ToneFields initial={editingColor.hex ?? '#FFFFFF'} />
-                </div>
-                <div className="shipping-form-actions">
-                  <button
-                    type="button"
-                    onClick={() => setEditingColor(undefined)}
-                  >
-                    Cancelar
-                  </button>
-                  <button className="shipping-primary">Guardar tono</button>
-                </div>
-              </fieldset>
-            </form>
-          )}
-          <ul className="catalog-values">
-            {values(kind).map((value) => (
-              <li key={value.id}>
-                {value.image && (
-                  <img src={value.image} alt="" width={40} height={40} />
-                )}{' '}
-                {kind === 'color' ? (
-                  <ColorChip name={value.name} hex={value.hex} />
-                ) : (
-                  value.name
-                )}
-                {kind === 'color' && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={'Editar tono de ' + value.name}
-                    onClick={() => setEditingColor(value)}
-                  >
-                    {value.hex ? 'Editar tono' : 'Asignar tono'}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <section
+            className="orders-table catalog-card"
+            aria-labelledby="catalog-list-heading"
+          >
+            <h2 id="catalog-list-heading">{section}</h2>
+            {editingColor && (
+              <form onSubmit={editTone} key={editingColor.id}>
+                <fieldset disabled={busy}>
+                  <legend>Tono de {editingColor.name}</legend>
+                  <div className="shipping-fields">
+                    <ToneFields initial={editingColor.hex ?? '#FFFFFF'} />
+                  </div>
+                  <div className="shipping-form-actions">
+                    <button
+                      type="button"
+                      onClick={() => setEditingColor(undefined)}
+                    >
+                      Cancelar
+                    </button>
+                    <button className="shipping-primary">Guardar tono</button>
+                  </div>
+                </fieldset>
+              </form>
+            )}
+            {values(kind).length === 0 ? (
+              <p>
+                {kind === 'size'
+                  ? 'Todavía no hay talles.'
+                  : kind === 'color'
+                    ? 'Todavía no hay colores.'
+                    : 'Todavía no hay estampados.'}
+              </p>
+            ) : (
+              <div
+                className="orders-table-scroll"
+                role="region"
+                aria-labelledby="catalog-list-heading"
+                tabIndex={0}
+              >
+                <table className="catalog-attributes-table">
+                  <thead>
+                    <tr>
+                      {kind === 'pattern' && <th scope="col">Miniatura</th>}
+                      <th scope="col">
+                        {kind === 'size' ? 'Talle' : 'Nombre'}
+                      </th>
+                      {kind === 'size' && <th scope="col">Orden</th>}
+                      {kind === 'color' && (
+                        <>
+                          <th scope="col">Hexadecimal</th>
+                          <th scope="col">Acciones</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {values(kind).map((value) => (
+                      <tr key={value.id}>
+                        {kind === 'pattern' && (
+                          <td>
+                            {value.image ? (
+                              <img
+                                className="catalog-thumbnail"
+                                src={value.image}
+                                alt=""
+                                width={40}
+                                height={40}
+                              />
+                            ) : (
+                              'Sin miniatura'
+                            )}
+                          </td>
+                        )}
+                        <th scope="row">
+                          {kind === 'color' ? (
+                            <ColorChip name={value.name} hex={value.hex} />
+                          ) : (
+                            value.name
+                          )}
+                        </th>
+                        {kind === 'size' && <td>{value.position}</td>}
+                        {kind === 'color' && (
+                          <>
+                            <td>{value.hex ?? 'Sin asignar'}</td>
+                            <td>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                aria-label={
+                                  (value.hex ? 'Editar' : 'Asignar') +
+                                  ' tono de ' +
+                                  value.name
+                                }
+                                onClick={() => setEditingColor(value)}
+                              >
+                                {value.hex ? 'Editar tono' : 'Asignar tono'}
+                              </button>
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </>
       ) : section === 'Nuevo producto' ? (
         <>
