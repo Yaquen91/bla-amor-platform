@@ -11,9 +11,10 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { PrismaClient } from './generated/prisma/client.js';
+import type { Prisma, PrismaClient } from './generated/prisma/client.js';
 
 const defaults = { enabled: false, percentage: 20 };
 type Policy = typeof defaults;
@@ -62,6 +63,47 @@ function colorHex(value: unknown) {
 }
 const kindNames = ['size', 'color', 'pattern'];
 
+type GalleryPhoto = {
+  src: string;
+  colorId: string | null;
+  patternId: string | null;
+  cover: boolean;
+};
+
+function productGallery(
+  value: unknown,
+  variants: { colorId: string; patternId: string | null }[],
+) {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > 16)
+    throw new BadRequestException('Cargá hasta 16 imágenes.');
+  const covers = new Set<string>();
+  return value.map(object).map((row): GalleryPhoto => {
+    const src = string(row.src, 200000);
+    if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(src))
+      throw new BadRequestException('Formato de imagen inválido.');
+    const colorId = row.colorId ? string(row.colorId, 40) : null;
+    const patternId = row.patternId ? string(row.patternId, 40) : null;
+    if (
+      (colorId || patternId) &&
+      !variants.some(
+        (variant) =>
+          (!colorId || variant.colorId === colorId) &&
+          (!patternId || variant.patternId === patternId),
+      )
+    )
+      throw new BadRequestException(
+        'Cada foto debe corresponder a una variante del producto.',
+      );
+    const cover = row.cover === true;
+    const group = [colorId, patternId].join(':');
+    if (cover && covers.has(group))
+      throw new BadRequestException('Elegí una portada por grupo de imágenes.');
+    if (cover) covers.add(group);
+    return { src, colorId, patternId, cover };
+  });
+}
+
 export function createCatalogController(
   db: PrismaClient | undefined,
   administrator: (cookie?: string) => Promise<{ email: string }>,
@@ -83,14 +125,13 @@ export function createCatalogController(
     @Get()
     async list(@Headers('cookie') cookie?: string) {
       const { db, actor } = await access(cookie);
-      const [attributes, products, stockPolicy] = await db.$transaction(
+      const [attributes, categories, stockPolicy] = await db.$transaction(
         [
           db.catalogAttribute.findMany({
             orderBy: [{ position: 'asc' }, { name: 'asc' }],
           }),
-          db.catalogProduct.findMany({
-            orderBy: { name: 'asc' },
-            include: { variants: true },
+          db.catalogCategory.findMany({
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
           }),
           db.stockPolicy.findUnique({ where: { id: 1 } }),
         ],
@@ -98,7 +139,7 @@ export function createCatalogController(
       );
       return {
         attributes,
-        products,
+        categories,
         stockPolicy: stockPolicy ?? defaults,
         canManagePolicy: canManage(actor.email),
       };
@@ -201,11 +242,229 @@ export function createCatalogController(
       return { updated: true };
     }
 
+    @Get('products')
+    async products(
+      @Headers('cookie') cookie: string | undefined,
+      @Query('page') requested: string | undefined,
+      @Query('q') q: string | undefined,
+      @Query('category') category: string | undefined,
+      @Query('channel') channel: string | undefined,
+    ) {
+      const { db } = await access(cookie);
+      const search = string(q, 160, false);
+      const where: Prisma.CatalogProductWhereInput = {
+        archived: channel === 'archived',
+        ...(channel === 'web'
+          ? { web: true }
+          : channel === 'pos'
+            ? { pos: true }
+            : channel === 'hidden'
+              ? { web: false, pos: false }
+              : {}),
+        ...(category
+          ? {
+              classification: {
+                OR: [{ id: category }, { parentId: category }],
+              },
+            }
+          : {}),
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: 'insensitive' } },
+                { code: { contains: search, mode: 'insensitive' } },
+                {
+                  variants: {
+                    some: { sku: { contains: search, mode: 'insensitive' } },
+                  },
+                },
+              ],
+            }
+          : {}),
+      };
+      return db.$transaction(
+        async (tx) => {
+          const total = await tx.catalogProduct.count({ where });
+          const page = Math.min(
+            Math.max(1, Math.trunc(Number(requested)) || 1),
+            Math.max(1, Math.ceil(total / 25)),
+          );
+          const products = await tx.catalogProduct.findMany({
+            where,
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            skip: (page - 1) * 25,
+            take: 25,
+            include: {
+              classification: { include: { parent: true } },
+              variants: { select: { counted: true, reserve: true } },
+            },
+          });
+          return {
+            total,
+            page,
+            products: products.map(({ gallery, variants, ...product }) => ({
+              ...product,
+              thumbnail: (gallery as GalleryPhoto[]).find(
+                (photo) => photo.cover && !photo.colorId && !photo.patternId,
+              )?.src,
+              variants: variants.length,
+              available: variants.reduce(
+                (sum, row) => sum + row.counted - row.reserve,
+                0,
+              ),
+            })),
+          };
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
+    }
+
+    @Get('products/:id')
+    async product(
+      @Headers('cookie') cookie: string | undefined,
+      @Param('id') id: string,
+    ) {
+      const { db } = await access(cookie);
+      const product = await db.catalogProduct.findUnique({
+        where: { id },
+        include: { variants: { orderBy: { sku: 'asc' } } },
+      });
+      if (!product) throw new NotFoundException('El producto ya no existe.');
+      return product;
+    }
+
+    @Post('categories')
+    async category(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Body() body: unknown,
+    ) {
+      return this.saveCategory(cookie, origin, body);
+    }
+
+    @Patch('categories/:id')
+    async editCategory(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Body() body: unknown,
+      @Param('id') id: string,
+    ) {
+      return this.saveCategory(cookie, origin, body, id);
+    }
+
+    private async saveCategory(
+      cookie: string | undefined,
+      origin: string | undefined,
+      body: unknown,
+      id?: string,
+    ) {
+      const { db } = await access(cookie, origin ?? '');
+      const input = object(body);
+      const name = string(input.name, 100);
+      const parentId = input.parentId ? string(input.parentId, 40) : null;
+      return db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(98342)`;
+        if (
+          parentId &&
+          (parentId === id ||
+            !(await tx.catalogCategory.findFirst({
+              where: { id: parentId, parentId: null },
+            })))
+        )
+          throw new BadRequestException(
+            'Elegí una categoría principal válida.',
+          );
+        if (id && !(await tx.catalogCategory.findUnique({ where: { id } })))
+          throw new NotFoundException();
+        if (
+          id &&
+          parentId &&
+          (await tx.catalogCategory.count({ where: { parentId: id } }))
+        )
+          throw new ConflictException('Esta categoría tiene subcategorías.');
+        if (
+          await tx.catalogCategory.findFirst({
+            where: {
+              parentId,
+              name: { equals: name, mode: 'insensitive' },
+              ...(id ? { id: { not: id } } : {}),
+            },
+          })
+        )
+          throw new ConflictException(
+            'Ese nombre ya existe dentro de esa categoría.',
+          );
+        return id
+          ? tx.catalogCategory.update({
+              where: { id },
+              data: { name, parentId },
+            })
+          : tx.catalogCategory.create({ data: { name, parentId } });
+      });
+    }
+
+    @Patch('products/:id')
+    async editProduct(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Param('id') id: string,
+      @Body() body: unknown,
+    ) {
+      return this.saveProduct(cookie, origin, body, id);
+    }
+
+    @Post('products/:id/archive')
+    async archive(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Param('id') id: string,
+    ) {
+      const { db } = await access(cookie, origin ?? '');
+      return db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(98342)`;
+        const result = await tx.catalogProduct.updateMany({
+          where: { id },
+          data: { archived: true, web: false, pos: false },
+        });
+        if (!result.count) throw new NotFoundException();
+        return { archived: true };
+      });
+    }
+
+    @Delete('products/:id')
+    async deleteProduct(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Param('id') id: string,
+    ) {
+      const { db } = await access(cookie, origin ?? '');
+      return db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(98342)`;
+        const product = await tx.catalogProduct.findUnique({ where: { id } });
+        if (!product) throw new NotFoundException();
+        if (product.hasHistory)
+          throw new ConflictException(
+            'El producto tiene ajustes de stock. Podés archivarlo.',
+          );
+        await tx.catalogProduct.delete({ where: { id } });
+        return { deleted: true };
+      });
+    }
+
     @Post('products')
     async create(
       @Headers('cookie') cookie: string | undefined,
       @Headers('origin') origin: string | undefined,
       @Body() body: unknown,
+    ) {
+      return this.saveProduct(cookie, origin, body);
+    }
+
+    private async saveProduct(
+      cookie: string | undefined,
+      origin: string | undefined,
+      body: unknown,
+      id?: string,
     ) {
       const { db } = await access(cookie, origin ?? '');
       const input = object(body);
@@ -224,12 +483,12 @@ export function createCatalogController(
         input.variants.length > 300
       )
         throw new BadRequestException('Cargá entre 1 y 300 variantes.');
-      const variants = input.variants.map(object).map((row, index) => ({
+      const variants = input.variants.map(object).map((row) => ({
         sizeId: string(row.sizeId, 40),
         colorId: string(row.colorId, 40),
         patternId: row.patternId ? string(row.patternId, 40) : null,
-        counted: integer(row.counted, 0, 1000000),
-        sku: `${code}-${index + 1}`,
+        counted: row.counted == null ? null : integer(row.counted, 0, 1000000),
+
         priceCents:
           row.priceCents == null
             ? null
@@ -252,6 +511,33 @@ export function createCatalogController(
           const kinds = new Map(values.map(({ id, kind }) => [id, kind]));
           const current =
             (await tx.stockPolicy.findUnique({ where: { id: 1 } })) ?? defaults;
+          const existing = id
+            ? await tx.catalogProduct.findUnique({
+                where: { id },
+                include: { variants: true },
+              })
+            : null;
+          if (id && !existing) throw new NotFoundException();
+          const classificationId = input.classificationId
+            ? string(input.classificationId, 40)
+            : null;
+          if (
+            classificationId &&
+            !(await tx.catalogCategory.findUnique({
+              where: { id: classificationId },
+            }))
+          )
+            throw new BadRequestException('Elegí una categoría existente.');
+          const gallery = productGallery(input.gallery, variants);
+          if (
+            input.web === true &&
+            !gallery.some(
+              (photo) => photo.cover && !photo.colorId && !photo.patternId,
+            )
+          )
+            throw new BadRequestException(
+              'Elegí una portada general para publicar en la web.',
+            );
           const combinations = new Set<string>();
           const rows = variants.map((row) => {
             if (
@@ -268,27 +554,85 @@ export function createCatalogController(
             if (combinations.has(combination))
               throw new BadRequestException('Hay variantes repetidas.');
             combinations.add(combination);
+            const previous = existing?.variants.find(
+              (variant) => variant.combination === combination,
+            );
+            const counted = row.counted ?? previous?.counted;
+            if (counted == null)
+              throw new BadRequestException(
+                'Ingresá un conteo para cada variante nueva.',
+              );
             return {
               ...row,
               combination,
-              reserve: calculateReserve(row.counted, current),
+              counted,
+              previous,
+              reserve:
+                row.counted === null && previous
+                  ? previous.reserve
+                  : calculateReserve(counted, current),
             };
           });
-          return tx.catalogProduct.create({
-            data: {
-              code,
-              name,
-              priceCents,
-              promotionalCents,
-              category: string(input.category, 160, false),
-              description: string(input.description, 5000, false),
-              web: input.web === true,
-              pos: input.pos === true,
-              popular: input.popular === true,
-              restocked: input.restocked === true,
-              variants: { create: rows },
+          const data = {
+            code,
+            name,
+            priceCents,
+            promotionalCents,
+            classificationId,
+            gallery,
+            category: classificationId ? '' : (existing?.category ?? ''),
+            description: string(input.description, 5000, false),
+            web: input.web === true && !existing?.archived,
+            pos: input.pos === true && !existing?.archived,
+            popular: input.popular === true,
+            restocked: input.restocked === true,
+          };
+          if (
+            existing &&
+            existing.variants.some(
+              (row) =>
+                !combinations.has(row.combination) &&
+                (row.counted > 0 || existing.hasHistory),
+            )
+          )
+            throw new ConflictException(
+              'Las variantes con stock o historial deben conservarse.',
+            );
+          const hasHistory =
+            existing?.hasHistory ||
+            rows.some(
+              (row) => row.previous && row.previous.counted !== row.counted,
+            );
+          const product = existing
+            ? await tx.catalogProduct.update({
+                where: { id: existing.id },
+                data: { ...data, hasHistory },
+              })
+            : await tx.catalogProduct.create({ data });
+          await tx.catalogVariant.deleteMany({
+            where: {
+              productId: product.id,
+              combination: { notIn: [...combinations] },
             },
           });
+          for (const [index, { previous, ...row }] of rows.entries()) {
+            if (previous)
+              await tx.catalogVariant.update({
+                where: { id: previous.id },
+                data: row,
+              });
+            else
+              await tx.catalogVariant.create({
+                data: {
+                  ...row,
+                  productId: product.id,
+                  sku: existing
+                    ? code + '-' + randomUUID().slice(0, 12).toUpperCase()
+                    : code + '-' + (index + 1),
+                },
+              });
+          }
+          return product;
         })
         .catch((error: { code?: string }) => {
           if (error.code === 'P2002')
@@ -318,6 +662,10 @@ export function createCatalogController(
         });
         if (!result.count)
           throw new BadRequestException('La variante ya no está disponible.');
+        await tx.catalogProduct.updateMany({
+          where: { variants: { some: { id } } },
+          data: { hasHistory: true },
+        });
         return { counted };
       });
     }

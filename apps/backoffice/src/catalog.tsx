@@ -3,6 +3,11 @@ import './shipping-methods.css';
 
 import { ColorChip } from './color-chip';
 import { PatternUpload } from './pattern-upload';
+import {
+  CategoryPanel,
+  ProductManager,
+  type Category,
+} from './product-manager';
 
 type Kind = 'size' | 'color' | 'pattern';
 
@@ -42,27 +47,10 @@ function ToneFields({ initial = '#FFFFFF' }: { initial?: string }) {
     </>
   );
 }
-type Variant = {
-  id: string;
-  sku: string;
-  sizeId: string;
-  colorId: string;
-  patternId: string | null;
-  counted: number;
-  reserve: number;
-};
-type Product = {
-  id: string;
-  name: string;
-  code: string;
-  web: boolean;
-  pos: boolean;
-  variants: Variant[];
-};
 type Policy = { enabled: boolean; percentage: number };
 type Catalog = {
   attributes: Attribute[];
-  products: Product[];
+  categories: Category[];
   stockPolicy: Policy;
   canManagePolicy: boolean;
 };
@@ -74,14 +62,6 @@ const sections: Record<string, Kind> = {
   'Todos los colores': 'color',
   'Todos los estampados': 'pattern',
 };
-const blank = {
-  sizeId: '',
-  colorId: '',
-  patternId: '',
-  counted: '0',
-  price: '',
-};
-
 async function request<T>(
   path = '',
   method = 'GET',
@@ -118,10 +98,6 @@ function imageData(file: File): Promise<string> {
   });
 }
 
-function cents(value: string) {
-  return Math.round(Number(value) * 100);
-}
-
 export function CatalogPage({ section }: { section: string }) {
   const [data, setData] = useState<Catalog>();
   const [busy, setBusy] = useState(true);
@@ -129,8 +105,6 @@ export function CatalogPage({ section }: { section: string }) {
   const [message, setMessage] = useState('');
   const [policy, setPolicy] = useState<Policy>();
   const [preview, setPreview] = useState<Preview>();
-  const [patterned, setPatterned] = useState(false);
-  const [rows, setRows] = useState([{ ...blank, key: 0 }]);
   const kind = sections[section];
 
   function fail(reason: unknown) {
@@ -235,57 +209,16 @@ export function CatalogPage({ section }: { section: string }) {
     }, 'Valor agregado al catálogo.');
   }
 
-  function addProduct(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    const promo = String(fields.get('promotional') ?? '');
-    void run(async () => {
-      await request('/products', 'POST', {
-        name: fields.get('name'),
-        code: fields.get('code'),
-        category: fields.get('category'),
-        description: fields.get('description'),
-        priceCents: cents(String(fields.get('price'))),
-        promotionalCents: promo ? cents(promo) : null,
-        web: fields.has('web'),
-        pos: fields.has('pos'),
-        popular: fields.has('popular'),
-        restocked: fields.has('restocked'),
-        variants: rows.map(
-          ({ sizeId, colorId, patternId, counted, price }) => ({
-            sizeId,
-            colorId,
-            patternId: patterned ? patternId : null,
-            counted: Number(counted),
-            priceCents: price ? cents(price) : null,
-          }),
-        ),
-      });
-      window.location.hash = 'productos';
-    });
-  }
-
   const values = (type: Kind) =>
     data?.attributes.filter((value) => value.kind === type) ?? [];
-  const label = (id: string | null) =>
-    data?.attributes.find((value) => value.id === id)?.name;
-  const key = (field: keyof typeof blank, id: number, value: string) => {
-    setRows((current) =>
-      current.map((row) => (row.key === id ? { ...row, [field]: value } : row)),
-    );
-  };
-  function options(type: Kind) {
-    return values(type).map((value) => (
-      <option key={value.id} value={value.id}>
-        {value.name}
-      </option>
-    ));
-  }
-
   return (
     <section
       className={
-        kind && data
+        (kind ||
+          section === 'Categorías' ||
+          section === 'Nuevo producto' ||
+          section === 'Todos los productos') &&
+        data
           ? 'catalog-sections shipping-methods'
           : 'orders-table shipping-methods'
       }
@@ -515,297 +448,15 @@ export function CatalogPage({ section }: { section: string }) {
             )}
           </section>
         </>
-      ) : section === 'Nuevo producto' ? (
-        <>
-          {!values('size').length || !values('color').length ? (
-            <p>
-              Agregá primero un <a href="#talles">talle</a> y un{' '}
-              <a href="#colores">color</a>.
-            </p>
-          ) : (
-            <form onSubmit={addProduct}>
-              <fieldset disabled={busy}>
-                <div className="shipping-fields">
-                  <label>
-                    Nombre <input name="name" maxLength={160} required />
-                  </label>
-                  <label>
-                    Código de artículo (opcional){' '}
-                    <input name="code" maxLength={64} />
-                  </label>
-                  <label>
-                    Categoría o subcategoría{' '}
-                    <input name="category" maxLength={160} />
-                  </label>
-                  <label>
-                    Precio base (ARS){' '}
-                    <input
-                      name="price"
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      required
-                    />
-                  </label>
-                  <label>
-                    Precio promocional (ARS){' '}
-                    <input
-                      name="promotional"
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                    />
-                  </label>
-                  <label>
-                    Descripción <textarea name="description" maxLength={5000} />
-                  </label>
-                </div>
-                <div className="shipping-form-actions">
-                  <label>
-                    <input name="web" type="checkbox" /> Visible en web
-                  </label>
-                  <label>
-                    <input name="pos" type="checkbox" /> Disponible en POS
-                  </label>
-                  <label>
-                    <input name="popular" type="checkbox" /> Popular
-                  </label>
-                  <label>
-                    <input name="restocked" type="checkbox" /> Volvió el stock
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={patterned}
-                      onChange={(event) => setPatterned(event.target.checked)}
-                    />{' '}
-                    Tiene estampado
-                  </label>
-                </div>
-                {patterned && !values('pattern').length && (
-                  <p>
-                    Agregá un <a href="#estampados">estampado</a> para armar las
-                    variantes.
-                  </p>
-                )}
-                {rows.map((row, index) => (
-                  <fieldset key={row.key}>
-                    <legend>Variante {index + 1}</legend>
-                    <div className="shipping-fields">
-                      <label>
-                        Talle{' '}
-                        <select
-                          required
-                          value={row.sizeId}
-                          onChange={(event) =>
-                            key('sizeId', row.key, event.target.value)
-                          }
-                        >
-                          <option value="">Seleccioná</option>
-                          {options('size')}
-                        </select>
-                      </label>
-                      {patterned && (
-                        <label>
-                          Estampado{' '}
-                          <select
-                            required
-                            value={row.patternId}
-                            onChange={(event) =>
-                              key('patternId', row.key, event.target.value)
-                            }
-                          >
-                            <option value="">Seleccioná</option>
-                            {options('pattern')}
-                          </select>
-                        </label>
-                      )}
-                      <label>
-                        Color{' '}
-                        <select
-                          required
-                          value={row.colorId}
-                          onChange={(event) =>
-                            key('colorId', row.key, event.target.value)
-                          }
-                        >
-                          <option value="">Seleccioná</option>
-                          {options('color')}
-                        </select>
-                      </label>
-                      <label>
-                        Stock físico{' '}
-                        <input
-                          type="number"
-                          required
-                          min={0}
-                          max={1000000}
-                          value={row.counted}
-                          onChange={(event) =>
-                            key('counted', row.key, event.target.value)
-                          }
-                        />
-                      </label>
-                      <label>
-                        Precio propio (opcional){' '}
-                        <input
-                          type="number"
-                          min="0.01"
-                          step="0.01"
-                          value={row.price}
-                          onChange={(event) =>
-                            key('price', row.key, event.target.value)
-                          }
-                        />
-                      </label>
-                    </div>
-                    {rows.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRows((current) =>
-                            current.filter((item) => item.key !== row.key),
-                          )
-                        }
-                      >
-                        Quitar variante
-                      </button>
-                    )}
-                  </fieldset>
-                ))}
-                <div className="shipping-form-actions">
-                  <button
-                    type="button"
-                    disabled={rows.length >= 300}
-                    onClick={() =>
-                      setRows((current) => [
-                        ...current,
-                        {
-                          ...blank,
-                          key: Math.max(...current.map((row) => row.key)) + 1,
-                        },
-                      ])
-                    }
-                  >
-                    Agregar variante
-                  </button>
-                  <button className="shipping-primary">Guardar producto</button>
-                </div>
-              </fieldset>
-            </form>
-          )}
-        </>
-      ) : section === 'Todos los productos' ? (
-        <>
-          <a href="#nuevo-producto">Nuevo producto</a>
-          {data.products.length === 0 && <p>Todavía no hay productos.</p>}
-          {data.products.map((product) => (
-            <article key={product.id}>
-              <h2>{product.name}</h2>
-              <p>
-                {product.code} · {product.web ? 'Web habilitada' : 'Web oculta'}{' '}
-                · {product.pos ? 'POS habilitado' : 'POS oculto'}
-              </p>
-              {product.web && (
-                <p>
-                  <a
-                    href={
-                      new URL(
-                        '/productos/' + product.id,
-                        import.meta.env.VITE_STOREFRONT_BASE_URL ||
-                          'http://127.0.0.1:3000',
-                      ).href
-                    }
-                  >
-                    Ver ficha en la tienda local
-                  </a>
-                </p>
-              )}
-              <div
-                className="orders-table-scroll"
-                tabIndex={0}
-                role="region"
-                aria-label={product.name}
-              >
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        'SKU',
-                        'Variante',
-                        'Conteo físico',
-                        'Respaldo',
-                        'Disponible',
-                      ].map((title) => (
-                        <th scope="col" key={title}>
-                          {title}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {product.variants.map((row) => (
-                      <tr key={row.id}>
-                        <td>{row.sku}</td>
-                        <td>
-                          {[label(row.sizeId), label(row.patternId)]
-                            .filter(Boolean)
-                            .join(' / ')}{' '}
-                          <ColorChip
-                            name={label(row.colorId) ?? '—'}
-                            hex={
-                              data.attributes.find(
-                                (value) => value.id === row.colorId,
-                              )?.hex
-                            }
-                          />
-                        </td>
-                        <td>
-                          <form
-                            className="catalog-count-form"
-                            key={row.counted}
-                            onSubmit={(event) => {
-                              event.preventDefault();
-                              const counted = Number(
-                                new FormData(event.currentTarget).get(
-                                  'counted',
-                                ),
-                              );
-                              void run(async () => {
-                                await request(
-                                  '/variants/' + row.id + '/count',
-                                  'PATCH',
-                                  { counted },
-                                );
-                                setData(await request<Catalog>());
-                              }, 'Conteo actualizado.');
-                            }}
-                          >
-                            <input
-                              aria-label={'Conteo de ' + row.sku}
-                              name="counted"
-                              type="number"
-                              defaultValue={row.counted}
-                              min={0}
-                              max={1000000}
-                              required
-                              disabled={busy}
-                            />
-                            <button type="submit" disabled={busy}>
-                              Actualizar
-                            </button>
-                          </form>
-                        </td>
-                        <td>{row.reserve}</td>
-                        <td>{row.counted - row.reserve}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </article>
-          ))}
-        </>
+      ) : section === 'Categorías' ? (
+        <CategoryPanel request={request} categories={data.categories} />
+      ) : section === 'Nuevo producto' || section === 'Todos los productos' ? (
+        <ProductManager
+          request={request}
+          categories={data.categories}
+          attributes={data.attributes}
+          creating={section === 'Nuevo producto'}
+        />
       ) : (
         policy && (
           <>

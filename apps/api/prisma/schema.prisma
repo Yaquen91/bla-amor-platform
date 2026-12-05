@@ -108,6 +108,11 @@ model CatalogProduct {
   popular Boolean @default(false)
   restocked Boolean @default(false)
   variants CatalogVariant[]
+  classificationId String?
+  classification CatalogCategory? @relation(fields: [classificationId], references: [id])
+  gallery Json @default("[]")
+  archived Boolean @default(false)
+  hasHistory Boolean @default(false)
 }
 
 model CatalogVariant {
@@ -129,4 +134,13 @@ model StockPolicy {
   id Int @id
   enabled Boolean
   percentage Int
+}
+
+model CatalogCategory {
+  id String @id @default(uuid())
+  name String
+  parentId String?
+  parent CatalogCategory? @relation("CatalogCategoryTree", fields: [parentId], references: [id])
+  children CatalogCategory[] @relation("CatalogCategoryTree")
+  products CatalogProduct[]
 }

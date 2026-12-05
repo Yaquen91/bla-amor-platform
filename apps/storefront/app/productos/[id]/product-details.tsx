@@ -18,7 +18,14 @@ type Variant = {
   available: boolean;
   priceCents: number | null;
 };
+type Photo = {
+  src: string;
+  colorId: string | null;
+  patternId: string | null;
+  cover: boolean;
+};
 type Product = {
+  gallery?: Photo[];
   name: string;
   description: string;
   priceCents: number;
@@ -100,6 +107,22 @@ function Selection({ product }: { product: Product }) {
     available.find((variant) => variant.colorId === pickedColor) ??
     (available.length === 1 ? available[0] : undefined);
   const currentColor = colors.find((item) => item.id === selected?.colorId);
+  const matching = (product.gallery ?? []).filter(
+    (photo) =>
+      (!photo.colorId || photo.colorId === currentColor?.id) &&
+      (!photo.patternId || photo.patternId === pattern),
+  );
+  const specificity = (photo: Photo) =>
+    Number(!!photo.colorId) + Number(!!photo.patternId) * 2;
+  const ordered = [...matching].sort(
+    (first, second) =>
+      specificity(second) - specificity(first) ||
+      Number(second.cover) - Number(first.cover),
+  );
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const [photoGroup, setPhotoGroup] = useState('');
+  const group = [size, pattern, currentColor?.id].join(':');
+  const photo = ordered[photoGroup === group ? photoIndex : 0];
   const basePrice = selected?.priceCents ?? product.priceCents;
   const promotion =
     selected?.priceCents == null ? product.promotionalCents : null;
@@ -110,6 +133,33 @@ function Selection({ product }: { product: Product }) {
         -Bla <span>+</span>Amor
       </p>
       <h1>{product.name}</h1>
+      {photo && (
+        <section aria-label="Fotos del producto">
+          <img
+            className={styles.heroPhoto}
+            src={photo.src}
+            alt={product.name + (currentColor ? ' · ' + currentColor.name : '')}
+          />
+          {ordered.length > 1 && (
+            <div className={styles.options}>
+              {ordered.map((item, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  aria-label={'Ver foto ' + (index + 1)}
+                  aria-pressed={photo === item}
+                  onClick={() => {
+                    setPhotoIndex(index);
+                    setPhotoGroup(group);
+                  }}
+                >
+                  <img className={styles.galleryThumb} src={item.src} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       <p className={styles.price}>
         {promotion != null && <del>{money.format(basePrice / 100)}</del>}{' '}
         {money.format((promotion ?? basePrice) / 100)}

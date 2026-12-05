@@ -1,3 +1,4 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import 'reflect-metadata';
 import {
   Controller,
@@ -293,8 +294,9 @@ class StoreProductController {
     if (!db || process.env.NODE_ENV === 'production')
       throw new NotFoundException();
     const product = await db.catalogProduct.findFirst({
-      where: { id, web: true },
+      where: { id, web: true, archived: false },
       select: {
+        gallery: true,
         name: true,
         description: true,
         priceCents: true,
@@ -346,7 +348,9 @@ class StoreProductController {
 class FoundationModule {}
 
 async function bootstrap() {
-  const app = await NestFactory.create(FoundationModule);
+  const app =
+    await NestFactory.create<NestExpressApplication>(FoundationModule);
+
   app.enableCors({ origin: origins, credentials: true });
   if (identity) {
     const handler = toNodeHandler(identity);
@@ -364,6 +368,7 @@ async function bootstrap() {
       void handler(req, res);
     });
   }
+  app.useBodyParser('json', { limit: '4mb' });
   const swagger = new DocumentBuilder()
     .setTitle('Bla+Amor Platform')
     .setVersion('0.1.0')
