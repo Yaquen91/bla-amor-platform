@@ -343,3 +343,25 @@
 .pattern-result img {
   border-radius: 6px;
 }
+
+.product-photo-color {
+  position: relative;
+}
+
+.product-color-tooltip {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  padding: 0.5rem 0.625rem;
+  border-radius: 6px;
+  background: #211d1e;
+  color: white;
+  font-size: 0.875rem;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.product-photo-color:is(:hover, :focus-within) .product-color-tooltip {
+  opacity: 1;
+}

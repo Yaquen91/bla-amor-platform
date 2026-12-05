@@ -1049,9 +1049,12 @@ function ProductEditor({
                   </svg>
                 </button>
               </div>
-              <label>
+              <label className="product-photo-color">
                 Color{' '}
                 <select
+                  aria-describedby={
+                    photo.colorId ? undefined : 'photo-color-scope-' + index
+                  }
                   value={photo.colorId ?? ''}
                   onChange={(event) => {
                     const value = event.target.value || null;
@@ -1064,9 +1067,20 @@ function ProductEditor({
                     );
                   }}
                 >
-                  <option value="">Cualquier color</option>
+                  <option value="">Todos los colores</option>
                   {selectedColors.map(option)}
                 </select>
+                {!photo.colorId && (
+                  <span
+                    className="product-color-tooltip"
+                    role="tooltip"
+                    id={'photo-color-scope-' + index}
+                  >
+                    {photo.patternId
+                      ? 'Todos los colores de este estampado'
+                      : 'Todos los colores de este producto'}
+                  </span>
+                )}
               </label>
               {patterned && (
                 <label>
