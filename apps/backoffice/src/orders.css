@@ -28,14 +28,6 @@ body:has(.orders-shell) {
 .orders-sidebar nav {
   margin-top: 24px;
 }
-.orders-sidebar nav span {
-  display: block;
-  background: #fae9ec;
-  color: #a80023;
-  padding: 10px;
-  border-radius: 8px;
-  font-weight: 700;
-}
 .orders-content {
   padding: clamp(14px, 4vw, 42px);
 }
@@ -249,24 +241,55 @@ body:has(.orders-shell) {
   align-items: start;
   gap: 6px;
 }
-.orders-sidebar nav button {
-  width: 100%;
-  text-align: start;
+.orders-sidebar nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
 }
-.orders-sidebar nav button[aria-current='page'] {
+
+.orders-sidebar nav details a {
+  padding-inline-start: 18px;
+}
+
+.orders-sidebar nav a:hover {
+  background: #f7f6f4;
+}
+
+.orders-sidebar nav a[aria-current='page'] {
   background: #fae9ec;
   color: #a80023;
-  border-color: transparent;
   font-weight: 700;
 }
-.orders-sidebar nav details button {
-  margin-top: 5px;
-}
+
 .orders-sidebar nav summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  list-style: none;
   cursor: pointer;
-  padding: 10px 4px;
+  padding-inline: 8px;
   font-weight: 650;
 }
+
+.orders-sidebar nav summary::-webkit-details-marker {
+  display: none;
+}
+
+.orders-sidebar .nav-chevron {
+  flex: none;
+  color: #62595b;
+}
+
+.orders-sidebar details[open] .nav-chevron {
+  transform: rotate(90deg);
+}
+
 @media (max-width: 650px) {
   .orders-sidebar {
     display: block;

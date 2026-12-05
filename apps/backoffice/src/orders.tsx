@@ -84,6 +84,40 @@ const money = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 0,
 });
 
+const navigationGroups = [
+  {
+    title: 'Productos',
+    links: [
+      { id: 'productos', label: 'Todos los productos' },
+      { id: 'nuevo-producto', label: 'Nuevo producto' },
+    ],
+  },
+  {
+    title: 'Datos del catálogo',
+    links: [
+      { id: 'talles', label: 'Todos los talles' },
+      { id: 'estampados', label: 'Todos los estampados' },
+      { id: 'colores', label: 'Todos los colores' },
+    ],
+  },
+  {
+    title: 'Usuarios',
+    links: [
+      { id: 'clientes', label: 'Todos los clientes' },
+      { id: 'administradores', label: 'Todos los administradores' },
+    ],
+  },
+];
+
+function sectionFromHash() {
+  const id = window.location.hash.slice(1);
+  return (
+    navigationGroups
+      .flatMap(({ links }) => links)
+      .find((link) => link.id === id)?.label ?? 'Pedidos'
+  );
+}
+
 export function Orders({
   actor,
   busy,
@@ -101,7 +135,15 @@ export function Orders({
     order: Order;
     documentType: 'order' | 'shipping';
   } | null>(null);
-  const [section, setSection] = useState('Pedidos');
+  const [section, setSection] = useState(sectionFromHash);
+
+  useEffect(() => {
+    function syncSection() {
+      setSection(sectionFromHash());
+    }
+    window.addEventListener('hashchange', syncSection);
+    return () => window.removeEventListener('hashchange', syncSection);
+  }, []);
   const visible = orders.filter(({ id }) => String(id).includes(query.trim()));
 
   function openOrder(order: Order) {
@@ -177,58 +219,34 @@ export function Orders({
           -Bla <span>+</span>Amor
         </strong>
         <nav aria-label="Backoffice">
-          <button
-            type="button"
+          <a
+            href="#pedidos"
             aria-current={section === 'Pedidos' ? 'page' : undefined}
-            onClick={() => setSection('Pedidos')}
           >
             Pedidos
-          </button>
-          <details>
-            <summary>Productos</summary>
-            {['Todos los productos', 'Nuevo producto'].map((label) => (
-              <button
-                key={label}
-                type="button"
-                aria-current={section === label ? 'page' : undefined}
-                onClick={() => setSection(label)}
-              >
-                {label}
-              </button>
-            ))}
-          </details>
-          <details>
-            <summary>Datos del catálogo</summary>
-            {[
-              'Todos los talles',
-              'Todos los estampados',
-              'Todos los colores',
-            ].map((label) => (
-              <button
-                key={label}
-                type="button"
-                aria-current={section === label ? 'page' : undefined}
-                onClick={() => setSection(label)}
-              >
-                {label}
-              </button>
-            ))}
-          </details>
-          <details>
-            <summary>Usuarios</summary>
-            {['Todos los clientes', 'Todos los administradores'].map(
-              (label) => (
-                <button
-                  key={label}
-                  type="button"
+          </a>
+          {navigationGroups.map(({ title, links }) => (
+            <details
+              key={title}
+              open={links.some(({ label }) => label === section) || undefined}
+            >
+              <summary>
+                {title}
+                <span className="nav-chevron" aria-hidden="true">
+                  &gt;
+                </span>
+              </summary>
+              {links.map(({ label, id }) => (
+                <a
+                  key={id}
+                  href={`#${id}`}
                   aria-current={section === label ? 'page' : undefined}
-                  onClick={() => setSection(label)}
                 >
                   {label}
-                </button>
-              ),
-            )}
-          </details>
+                </a>
+              ))}
+            </details>
+          ))}
         </nav>
       </aside>
       <section className="orders-content">
