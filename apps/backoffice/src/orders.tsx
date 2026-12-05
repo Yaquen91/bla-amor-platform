@@ -1,3 +1,4 @@
+import { CatalogPage } from './catalog';
 import { DeliveryFollowUp } from './delivery-follow-up';
 import { SiteSettings, initialSettings } from './site-settings';
 import { ShippingMethods, initialShippingMethods } from './shipping-methods';
@@ -409,7 +410,10 @@ export function Orders({
             onAuthorize={setAuthorization}
           />
         ) : section === 'Configuraciones' ? (
-          <SiteSettings value={settings} onChange={setSettings} />
+          <>
+            <SiteSettings value={settings} onChange={setSettings} />
+            <CatalogPage key={section} section={section} />
+          </>
         ) : section === 'Métodos de envío' ? (
           <ShippingMethods
             methods={shippingMethods}
@@ -420,7 +424,7 @@ export function Orders({
         ) : section === 'Todos los administradores' ? (
           <Staff />
         ) : (
-          <p>Esta sección se habilitará en la etapa de Catálogo.</p>
+          <CatalogPage key={section} section={section} />
         )}
       </section>
       {selected && (

@@ -92,6 +92,7 @@ export async function writeStaff(
       process.env.DEMO_DELIVERY_OWNER_EMAIL?.trim().toLowerCase();
     const protectedEmails = [
       ownerEmail,
+
       ...(process.env.DEMO_DELIVERY_DELEGATE_EMAILS ?? '')
         .split(',')
         .map((email) => email.trim().toLowerCase()),
@@ -101,10 +102,20 @@ export async function writeStaff(
       : null;
     if (id && !target)
       throw new NotFoundException('El perfil ya no está disponible.');
+    const stockOwnerEmail =
+      process.env.CATALOG_STOCK_OWNER_EMAIL?.trim().toLowerCase();
+    const affectedEmails = [
+      target?.email,
+      'profile' in change ? change.profile.email : undefined,
+    ];
+    const affectsDelivery = affectedEmails.some(
+      (email) => email && protectedEmails.includes(email),
+    );
+    const affectsStockOwner =
+      stockOwnerEmail && affectedEmails.includes(stockOwnerEmail);
     if (
-      actor.email !== ownerEmail &&
-      ((target && protectedEmails.includes(target.email)) ||
-        ('profile' in change && protectedEmails.includes(change.profile.email)))
+      (affectsDelivery && actor.email !== ownerEmail) ||
+      (affectsStockOwner && actor.email !== stockOwnerEmail)
     ) {
       throw new ForbiddenException(
         'Solo la cuenta dueña puede gestionar ese perfil.',

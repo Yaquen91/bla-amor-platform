@@ -25,6 +25,7 @@ import { toNodeHandler } from 'better-auth/node';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createIdentity } from './identity.js';
 import { createDatabase } from './database.js';
+import { createCatalogController } from './catalog.js';
 import {
   profileFields,
   profileInput,
@@ -274,8 +275,19 @@ class FoundationController {
   }
 }
 
+const CatalogController = createCatalogController(
+  db,
+  async (cookie) => {
+    const { user } = await activeSession(cookie);
+    if (user.role !== 'administrator') throw new ForbiddenException();
+    return user;
+  },
+  origins,
+);
+
 @Module({
   controllers: [
+    CatalogController,
     StaffController,
     FoundationController,
     AdminController,

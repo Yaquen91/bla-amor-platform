@@ -17,7 +17,11 @@ export function createIdentity(
     secret,
     baseURL,
     trustedOrigins,
-    emailAndPassword: { enabled: true, minPasswordLength: 12 },
+    emailAndPassword: {
+      enabled: true,
+      autoSignIn: false,
+      minPasswordLength: 12,
+    },
     user: {
       additionalFields: {
         role: { type: 'string', defaultValue: provisionRole, input: false },

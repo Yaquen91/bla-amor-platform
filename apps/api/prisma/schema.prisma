@@ -84,3 +84,48 @@ model Verification {
   @@index([identifier])
   @@map("verification")
 }
+
+model CatalogAttribute {
+  id String @id @default(uuid())
+  kind String
+  name String
+  image String?
+  position Int @default(0)
+  @@unique([kind, name])
+}
+
+model CatalogProduct {
+  id String @id @default(uuid())
+  code String @unique
+  name String
+  category String
+  description String
+  priceCents Int
+  promotionalCents Int?
+  web Boolean @default(false)
+  pos Boolean @default(false)
+  popular Boolean @default(false)
+  restocked Boolean @default(false)
+  variants CatalogVariant[]
+}
+
+model CatalogVariant {
+  id String @id @default(uuid())
+  sku String @unique
+  productId String
+  product CatalogProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  combination String
+  sizeId String
+  colorId String
+  patternId String?
+  counted Int
+  reserve Int
+  priceCents Int?
+  @@unique([productId, combination])
+}
+
+model StockPolicy {
+  id Int @id
+  enabled Boolean
+  percentage Int
+}
