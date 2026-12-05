@@ -4,9 +4,11 @@ import type { Administrator } from '@bla-amor/contracts';
 import './login.css';
 import { Orders } from './orders';
 import { Cashier } from './cashier';
+import { Operations, operations, type OperationRole } from './operations';
 
 type Staff =
-  Administrator | (Omit<Administrator, 'role'> & { role: 'cashier' });
+  | Administrator
+  | (Omit<Administrator, 'role'> & { role: 'cashier' | OperationRole });
 
 const api = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3001';
 
@@ -27,6 +29,7 @@ function call(path: string, body?: object) {
 async function loadStaff(): Promise<Staff | null> {
   let result = await call('/admin/me');
   if (result.status === 403) result = await call('/cashier/me');
+  if (result.status === 403) result = await call('/staff/me');
   if (result.status === 401 || result.status === 403) return null;
   if (!result.ok) throw new Error('API no disponible');
   return result.json() as Promise<Staff>;
@@ -50,7 +53,9 @@ function Backoffice() {
       ? '/administracion'
       : admin.role === 'cashier'
         ? '/caja'
-        : '/administracion/pedidos';
+        : admin.role === 'administrator'
+          ? '/administracion/pedidos'
+          : operations[admin.role].path;
     if (window.location.pathname !== target) {
       const hash = admin?.role === 'administrator' ? window.location.hash : '';
       window.history.replaceState(null, '', target + hash);
@@ -111,8 +116,20 @@ function Backoffice() {
     <main className={admin ? undefined : 'login-page'}>
       {admin?.role === 'cashier' ? (
         <Cashier actor={admin.email} busy={busy} signOut={signOut} />
+      ) : admin && admin.role !== 'administrator' ? (
+        <Operations
+          role={admin.role}
+          actor={admin.email}
+          busy={busy}
+          signOut={signOut}
+        />
       ) : admin ? (
-        <Orders actor={admin.email} busy={busy} signOut={signOut} />
+        <Orders
+          actor={admin.email}
+          busy={busy}
+          signOut={signOut}
+          canAuthorizeDelivery={admin.canAuthorizeDelivery === true}
+        />
       ) : (
         <form className="login-card" onSubmit={signIn} aria-busy={busy}>
           <p className="login-brand">

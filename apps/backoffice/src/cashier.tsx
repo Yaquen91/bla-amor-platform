@@ -83,8 +83,9 @@ export function Cashier({
     .filter(({ method }) => method === 'Efectivo')
     .reduce((sum, { cents }) => sum + cents, 0);
   const expected = (initialCash ?? 0) + cash;
-  const pendingTransfers = orders.some(({ payments }) =>
-    payments.some(({ verified }) => !verified),
+  const pendingTransfers = orders.some(
+    ({ channel, payments }) =>
+      channel === 'Local' && payments.some(({ verified }) => !verified),
   );
 
   function updateOrder(changes: Partial<Order>) {
@@ -138,7 +139,9 @@ export function Cashier({
       return;
     }
     if (closing && pendingTransfers) {
-      setError('Resolvé los pagos bancarios pendientes antes de cerrar.');
+      setError(
+        'Resolvé los pagos bancarios pendientes de ventas del local antes de cerrar.',
+      );
       return;
     }
     if (closing && active) setClosingCash(amount);

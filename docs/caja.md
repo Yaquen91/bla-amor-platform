@@ -20,3 +20,19 @@ Decisión confirmada: el dueño puede autorizar una entrega web con saldo pendie
 Registrar en el historial del pedido quién autorizó, fecha, motivo, importe confirmado y saldo pendiente al entregar. Propuesta de seguimiento: vista de entregados con saldo, próxima fecha de revisión y responsable para informar al dueño. Las transferencias posteriores se verifican manualmente en Cucuru y reducen el saldo del mismo pedido. Pago y entrega conservan estados independientes.
 
 El cierre de un turno de Caja es manual y puede realizarse después de las 16. Los saldos pendientes de pedidos web no bloquean ese cierre. La autorización, su trazabilidad y el seguimiento pertenecen al flujo persistente pendiente de implementar.
+
+### Prueba local del permiso de entrega
+
+Configurá en el entorno de la API DEMO_DELIVERY_OWNER_EMAIL con el correo ficticio de la cuenta dueña y, opcionalmente, DEMO_DELIVERY_DELEGATE_EMAILS con correos ficticios de administradores separados por comas. Reiniciá la API y abrí Seguimiento de cobros desde el menú administrativo. La API valida el permiso y devuelve quién autorizó, cuándo y por qué. La prueba usa un pedido fijo y conserva el registro en memoria de la pantalla hasta recargar. Para el cierre de Caja, los pagos bancarios pendientes del local siguen bloqueando el turno y los de web siguen pendientes de revisión.
+
+## Pantallas operativas locales
+
+El acceso común sigue en /administracion. Además de Caja, cada perfil de prueba llega a su pantalla desde el mismo ingreso.
+
+| Alta local | Ruta | Pantalla inicial |
+| --- | --- | --- |
+| --pos | /punto-de-venta | Búsqueda de prendas por producto o código |
+| --control | /punto-de-control | Prendas de un ticket de prueba para verificar |
+| --stock | /control-de-stock | Consulta de existencias de ejemplo por variante |
+
+Para dar de alta cada perfil se usa el comando de Caja con la opción correspondiente y un correo ficticio distinto. La sesión determina el perfil en el servidor. Las pantallas muestran talle y color, con estampado opcional. Los ejemplos usan un código por variante. La matriz de control, las imágenes de estampados y el modelo comercial de variantes quedan para la siguiente iteración. La venta, el control de pedidos y los ajustes de inventario requieren sus módulos persistentes.

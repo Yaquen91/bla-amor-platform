@@ -43,6 +43,19 @@ const identity =
       )
     : undefined;
 
+function canAuthorizeDemoDelivery(email: string) {
+  const approved = [
+    process.env.DEMO_DELIVERY_OWNER_EMAIL,
+    ...(process.env.DEMO_DELIVERY_DELEGATE_EMAILS ?? '').split(','),
+  ];
+  return (
+    process.env.NODE_ENV !== 'production' &&
+    approved.some(
+      (entry) => entry?.trim().toLowerCase() === email.toLowerCase(),
+    )
+  );
+}
+
 @Controller('admin')
 class AdminController {
   private verificationWindow = { expires: 0, attempts: 0 };
@@ -79,6 +92,33 @@ class AdminController {
     if (!response.ok) throw new ServiceUnavailableException();
   }
 
+  @Post('demo-delivery-authorization')
+  async authorizeDemoDelivery(
+    @Headers('cookie') cookie: string | undefined,
+    @Headers('origin') origin: string | undefined,
+    @Body('reason') reason: unknown,
+  ) {
+    if (!origin || !origins.includes(origin)) throw new ForbiddenException();
+    if (!identity) throw new ServiceUnavailableException();
+    const current = await identity.api.getSession({
+      headers: new globalThis.Headers(cookie ? { cookie } : {}),
+    });
+    if (!current) throw new UnauthorizedException();
+    if (
+      current.user.role !== 'administrator' ||
+      !canAuthorizeDemoDelivery(current.user.email)
+    ) {
+      throw new ForbiddenException();
+    }
+    if (typeof reason !== 'string' || !reason.trim() || reason.length > 300)
+      throw new BadRequestException();
+    return {
+      actor: current.user.email,
+      at: new Date().toISOString(),
+      reason: reason.trim(),
+    };
+  }
+
   @Get('me')
   async me(@Headers('cookie') cookie?: string) {
     if (!identity)
@@ -92,7 +132,24 @@ class AdminController {
       id: current.user.id,
       email: current.user.email,
       role: 'administrator',
+      canAuthorizeDelivery: canAuthorizeDemoDelivery(current.user.email),
     };
+  }
+}
+
+@Controller('staff')
+class OperationsController {
+  @Get('me')
+  async me(@Headers('cookie') cookie?: string) {
+    if (!identity) throw new ServiceUnavailableException();
+    const current = await identity.api.getSession({
+      headers: new globalThis.Headers(cookie ? { cookie } : {}),
+    });
+    if (!current) throw new UnauthorizedException();
+    const { id, email, role } = current.user;
+    if (role !== 'pos' && role !== 'control' && role !== 'stock')
+      throw new ForbiddenException();
+    return { id, email, role };
   }
 }
 
@@ -145,7 +202,12 @@ class FoundationController {
 }
 
 @Module({
-  controllers: [FoundationController, AdminController, CashierController],
+  controllers: [
+    FoundationController,
+    AdminController,
+    CashierController,
+    OperationsController,
+  ],
 })
 class FoundationModule {}
 

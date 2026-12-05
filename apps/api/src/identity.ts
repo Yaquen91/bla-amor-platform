@@ -7,7 +7,8 @@ export function createIdentity(
   secret: string,
   baseURL: string,
   trustedOrigins: string[],
-  provisionRole: 'administrator' | 'cashier' = 'administrator',
+  provisionRole:
+    'administrator' | 'cashier' | 'pos' | 'control' | 'stock' = 'administrator',
 ) {
   if (secret.length < 32)
     throw new Error('AUTH_SECRET debe tener al menos 32 caracteres.');

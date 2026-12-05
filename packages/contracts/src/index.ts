@@ -29,4 +29,5 @@ export interface Administrator {
   id: string;
   email: string;
   role: 'administrator';
+  canAuthorizeDelivery?: boolean;
 }

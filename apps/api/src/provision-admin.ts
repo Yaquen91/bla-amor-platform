@@ -30,9 +30,12 @@ async function provision() {
   }
   const db = createDatabase(DATABASE_URL);
   try {
-    const role = process.argv.includes('--cashier')
-      ? 'cashier'
-      : 'administrator';
+    const operationalRole = (['pos', 'control', 'stock'] as const).find(
+      (role) => process.argv.includes('--' + role),
+    );
+    const role =
+      operationalRole ??
+      (process.argv.includes('--cashier') ? 'cashier' : 'administrator');
     if (role === 'administrator' && (await db.user.count({ where: { role } })))
       throw new Error('Ya existe una cuenta en esta base.');
     const auth = createIdentity(
@@ -44,7 +47,10 @@ async function provision() {
     );
     await auth.api.signUpEmail({
       body: {
-        name: role === 'cashier' ? 'Caja de prueba' : 'Administración',
+        name:
+          role === 'administrator'
+            ? 'Administración'
+            : 'Perfil de prueba ' + role,
         email: LOCAL_ADMIN_EMAIL,
         password: LOCAL_ADMIN_PASSWORD,
       },

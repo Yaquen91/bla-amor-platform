@@ -1,3 +1,4 @@
+import { DeliveryFollowUp } from './delivery-follow-up';
 import { SiteSettings, initialSettings } from './site-settings';
 import { ShippingMethods, initialShippingMethods } from './shipping-methods';
 import { Customers, Staff } from './users';
@@ -113,6 +114,7 @@ const navigationGroups = [
 
 function sectionFromHash() {
   const id = window.location.hash.slice(1);
+  if (id === 'seguimiento-de-cobros') return 'Seguimiento de cobros';
   if (id === 'configuraciones') return 'Configuraciones';
   if (id === 'metodos-de-envio') return 'Métodos de envío';
   return (
@@ -126,8 +128,10 @@ export function Orders({
   actor,
   busy,
   signOut,
+  canAuthorizeDelivery,
 }: {
   actor: string;
+  canAuthorizeDelivery: boolean;
   busy: boolean;
   signOut: () => Promise<void>;
 }) {
@@ -140,6 +144,11 @@ export function Orders({
     documentType: 'order' | 'shipping';
   } | null>(null);
   const [section, setSection] = useState(sectionFromHash);
+  const [authorization, setAuthorization] = useState<{
+    actor: string;
+    at: string;
+    reason: string;
+  } | null>(null);
   const [settings, setSettings] = useState(initialSettings);
   const [shippingMethods, setShippingMethods] = useState(
     initialShippingMethods,
@@ -232,6 +241,14 @@ export function Orders({
             aria-current={section === 'Pedidos' ? 'page' : undefined}
           >
             Pedidos
+          </a>
+          <a
+            href="#seguimiento-de-cobros"
+            aria-current={
+              section === 'Seguimiento de cobros' ? 'page' : undefined
+            }
+          >
+            Seguimiento de cobros
           </a>
           {navigationGroups.map(({ title, links }) => (
             <details
@@ -385,6 +402,12 @@ export function Orders({
             </div>
             {visible.length === 0 && <p>No hay pedidos que coincidan.</p>}
           </div>
+        ) : section === 'Seguimiento de cobros' ? (
+          <DeliveryFollowUp
+            authorized={canAuthorizeDelivery}
+            authorization={authorization}
+            onAuthorize={setAuthorization}
+          />
         ) : section === 'Configuraciones' ? (
           <SiteSettings value={settings} onChange={setSettings} />
         ) : section === 'Métodos de envío' ? (
