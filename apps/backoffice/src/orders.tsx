@@ -1,3 +1,4 @@
+import { ShippingMethods, initialShippingMethods } from './shipping-methods';
 import { Customers, Staff } from './users';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import './orders.css';
@@ -111,6 +112,7 @@ const navigationGroups = [
 
 function sectionFromHash() {
   const id = window.location.hash.slice(1);
+  if (id === 'metodos-de-envio') return 'Métodos de envío';
   return (
     navigationGroups
       .flatMap(({ links }) => links)
@@ -136,6 +138,9 @@ export function Orders({
     documentType: 'order' | 'shipping';
   } | null>(null);
   const [section, setSection] = useState(sectionFromHash);
+  const [shippingMethods, setShippingMethods] = useState(
+    initialShippingMethods,
+  );
 
   useEffect(() => {
     function syncSection() {
@@ -247,6 +252,12 @@ export function Orders({
               ))}
             </details>
           ))}
+          <a
+            href="#metodos-de-envio"
+            aria-current={section === 'Métodos de envío' ? 'page' : undefined}
+          >
+            Métodos de envío
+          </a>
         </nav>
       </aside>
       <section className="orders-content">
@@ -365,6 +376,11 @@ export function Orders({
             </div>
             {visible.length === 0 && <p>No hay pedidos que coincidan.</p>}
           </div>
+        ) : section === 'Métodos de envío' ? (
+          <ShippingMethods
+            methods={shippingMethods}
+            onChange={setShippingMethods}
+          />
         ) : section === 'Todos los clientes' ? (
           <Customers />
         ) : section === 'Todos los administradores' ? (

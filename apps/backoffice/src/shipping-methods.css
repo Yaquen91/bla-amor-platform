@@ -1,0 +1,61 @@
+.shipping-methods .orders-header {
+  flex-wrap: wrap;
+}
+.shipping-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 16px;
+}
+.shipping-fields select {
+  min-height: 44px;
+  border: 1px solid #81797c;
+  border-radius: 7px;
+  padding: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.shipping-methods .shipping-primary {
+  color: white;
+  background: #cd0029;
+  border-color: #cd0029;
+  font-weight: 650;
+}
+.shipping-groups {
+  margin: 18px 0 0;
+  border: 1px solid #ded9da;
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.shipping-groups label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+.shipping-methods input[type='checkbox'] {
+  width: 17px;
+  min-height: auto;
+  height: 17px;
+  accent-color: #cd0029;
+}
+.shipping-confirm {
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border: 1px solid #ded9da;
+  border-radius: 8px;
+}
+.shipping-confirm button + button {
+  margin-inline-start: 8px;
+}
+.shipping-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.shipping-form-actions {
+  margin-top: 18px;
+}
