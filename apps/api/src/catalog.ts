@@ -68,8 +68,67 @@ type GalleryPhoto = {
   colorId: string | null;
   patternId: string | null;
   cover: boolean;
+  collage?: ReturnType<typeof collageRecipe>;
 };
 
+function collageRecipe(value: unknown) {
+  const input = object(value);
+  const layout = string(input.layout, 24);
+  const panelCounts = {
+    '2': 2,
+    '2-1': 3,
+    'stack-right': 3,
+    '2-2': 4,
+    '2-3': 5,
+    '3-2': 5,
+    '3-3': 6,
+    '3-4': 7,
+    '4-3': 7,
+    '4-4': 8,
+    '3-3-2': 8,
+  };
+  if (
+    !Object.hasOwn(panelCounts, layout) ||
+    !Array.isArray(input.panels) ||
+    input.panels.length !== panelCounts[layout as keyof typeof panelCounts]
+  )
+    throw new BadRequestException(
+      'La distribución del collage no coincide con sus fotos.',
+    );
+  const coordinate = (value: unknown) => {
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > 1
+    )
+      throw new BadRequestException('Posición inválida en el collage.');
+    return value;
+  };
+  const label = (value: unknown, max: number) => {
+    const item = object(value);
+    return {
+      text: string(item.text, max, false),
+      x: coordinate(item.x),
+      y: coordinate(item.y),
+    };
+  };
+  return {
+    layout,
+    title: label(input.title, 42),
+    panels: input.panels.map(object).map((item) => {
+      const src = string(item.src, 40000);
+      if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(src))
+        throw new BadRequestException('Foto inválida en el collage.');
+      return {
+        src,
+        x: coordinate(item.x),
+        y: coordinate(item.y),
+        label: label(item.label, 28),
+      };
+    }),
+  };
+}
 function productGallery(
   value: unknown,
   variants: { colorId: string; patternId: string | null }[],
@@ -100,7 +159,13 @@ function productGallery(
     if (cover && covers.has(group))
       throw new BadRequestException('Elegí una portada por grupo de imágenes.');
     if (cover) covers.add(group);
-    return { src, colorId, patternId, cover };
+    return {
+      src,
+      colorId,
+      patternId,
+      cover,
+      ...(row.collage ? { collage: collageRecipe(row.collage) } : {}),
+    };
   });
 }
 

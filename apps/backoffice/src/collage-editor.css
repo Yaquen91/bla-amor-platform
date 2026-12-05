@@ -1,0 +1,128 @@
+.collage-dialog {
+  box-sizing: border-box;
+  width: min(70rem, calc(100% - 1.5rem));
+  max-height: 92vh;
+  overflow: auto;
+  border: 1px solid #ded9da;
+  border-radius: 12px;
+  padding: 1rem;
+  color: inherit;
+}
+.collage-dialog::backdrop {
+  background: #24192099;
+}
+.collage-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+.collage-header h2,
+.collage-editor h3 {
+  margin-block: 0.25rem;
+}
+.collage-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  margin-block-start: 1rem;
+}
+.collage-dialog fieldset,
+.collage-sources {
+  margin-block: 0.75rem;
+}
+.collage-editor :is(.collage-layouts, .collage-panel-settings) {
+  margin-block: 1rem;
+}
+.collage-panel-settings label + label {
+  margin-block: 0.5rem;
+}
+.collage-presets {
+  margin-block: 0.5rem;
+}
+.collage-layouts button {
+  margin: 0.25rem 0.25rem 0.25rem 0;
+}
+.collage-layouts button[aria-pressed='true'] {
+  border-color: #cd0029;
+}
+.collage-layout-symbol {
+  position: relative;
+  display: inline-block;
+  width: 1.15rem;
+  height: 1.25rem;
+  vertical-align: middle;
+  margin-inline-end: 0.4rem;
+}
+.collage-layout-symbol i {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+}
+.collage-sources > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+}
+.collage-sources img,
+.collage-first img {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+}
+.collage-stage {
+  position: relative;
+  width: min(100%, 29rem);
+  aspect-ratio: 4 / 5;
+  background: white;
+  border: 1px solid #ded9da;
+  container-type: inline-size;
+}
+.collage-stage[data-landscape='true'] {
+  aspect-ratio: 3 / 2;
+}
+.orders-shell .collage-cell {
+  position: absolute;
+  min-height: 0;
+  border: 2px solid white;
+  border-radius: 0;
+  padding: 0;
+  cursor: grab;
+  overflow: hidden;
+}
+.orders-shell .collage-cell[aria-pressed='true'] {
+  border-color: #cd0029;
+}
+.collage-cell img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.collage-caption {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border-radius: 0.25rem;
+  padding: 0.15em 0.35em;
+  background: white;
+  font-size: clamp(0.65rem, 3.8cqw, 1.2rem);
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+@media (max-width: 650px) {
+  .collage-editor {
+    grid-template-columns: 1fr;
+  }
+}
+
+.collage-launch {
+  margin-block: 0 0.75rem;
+}

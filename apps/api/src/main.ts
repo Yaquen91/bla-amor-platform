@@ -325,6 +325,22 @@ class StoreProductController {
     });
     return {
       ...product,
+      gallery: Array.isArray(product.gallery)
+        ? product.gallery.map((item) => {
+            const photo = item as {
+              src: string;
+              colorId: string | null;
+              patternId: string | null;
+              cover: boolean;
+            };
+            return {
+              src: photo.src,
+              colorId: photo.colorId,
+              patternId: photo.patternId,
+              cover: photo.cover,
+            };
+          })
+        : [],
       attributes,
       variants: product.variants.map(({ counted, reserve, ...variant }) => ({
         ...variant,

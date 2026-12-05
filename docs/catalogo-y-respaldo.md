@@ -21,3 +21,9 @@ Todos los productos busca por nombre, código o SKU y pagina de a 25. Al filtrar
 La galería admite carga múltiple de hasta 16 fotos JPG, PNG o WebP. Se optimizan para la ficha local. Las fotos pueden ser generales, de un color o de un estampado y color. Elegí una portada por grupo, reordená por arrastre o con las flechas y usá Quitar para reemplazar una imagen. Para publicar en web se requiere una portada general. Borradores y fichas exclusivas de POS se pueden guardar sin fotos.
 
 Eliminar pide confirmación. Si se registraron ajustes de stock, la API solo permite archivar la ficha y sus variantes. El archivo deshabilita Web y POS. La protección se ampliará a las referencias de pedidos y ventas cuando esos módulos persistan su relación con el catálogo.
+
+## Collages de producto
+
+En Imágenes → Crear collage podés cargar entre 2 y 8 fotos o reutilizar fotografías de la galería. La cantidad de fotos determina las distribuciones disponibles. Arrastrá para intercambiar paneles y usá los controles de encuadre para centrar la prenda. El rótulo general y las etiquetas por foto ofrecen posiciones predefinidas y se pueden desplazar dentro del collage o de su panel.
+
+El collage se agrega al final de la galería. Al guardar el producto quedan guardadas la imagen final y su composición editable. La tienda recibe la imagen final. Las asociaciones con color y estampado se gestionan desde su tarjeta de galería.

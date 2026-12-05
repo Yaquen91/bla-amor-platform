@@ -1,3 +1,4 @@
+import { CollageEditor, type Collage } from './collage-editor';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Request = <T>(
@@ -27,6 +28,7 @@ type Photo = {
   colorId: string | null;
   patternId: string | null;
   cover: boolean;
+  collage?: Collage;
 };
 type Row = {
   id?: string;
@@ -792,6 +794,7 @@ function ProductEditor({
     !!product?.variants.some((row) => row.patternId),
   );
   const [gallery, setGallery] = useState<Photo[]>(product?.gallery ?? []);
+  const [collageIndex, setCollageIndex] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [dragged, setDragged] = useState<number>();
@@ -855,6 +858,12 @@ function ProductEditor({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    if (new Blob([JSON.stringify(gallery)]).size > 3_800_000) {
+      setError(
+        'La galería supera el tamaño permitido. Quitá algunas imágenes o collages.',
+      );
+      return;
+    }
     const web = fields.has('web');
     if (
       web &&
@@ -933,459 +942,516 @@ function ProductEditor({
   );
 
   return (
-    <form
-      className="catalog-sections product-editor"
-      onSubmit={(event) => void save(event)}
-    >
-      <fieldset className="orders-table catalog-card" disabled={busy}>
-        <legend>{product ? 'Editar producto' : 'Datos del producto'}</legend>
-        <div className="shipping-fields">
-          <label>
-            Nombre{' '}
-            <input
-              name="name"
-              required
-              maxLength={160}
-              defaultValue={product?.name}
+    <>
+      <form
+        className="catalog-sections product-editor"
+        onSubmit={(event) => void save(event)}
+      >
+        <fieldset className="orders-table catalog-card" disabled={busy}>
+          <legend>{product ? 'Editar producto' : 'Datos del producto'}</legend>
+          <div className="shipping-fields">
+            <label>
+              Nombre{' '}
+              <input
+                name="name"
+                required
+                maxLength={160}
+                defaultValue={product?.name}
+              />
+            </label>
+            <label>
+              Código de artículo (opcional){' '}
+              <input name="code" maxLength={64} defaultValue={product?.code} />
+            </label>
+          </div>
+          <label className="product-description">
+            Descripción{' '}
+            <textarea
+              name="description"
+              rows={6}
+              maxLength={5000}
+              defaultValue={product?.description}
             />
           </label>
+        </fieldset>
+        <fieldset className="orders-table catalog-card" disabled={busy}>
+          <legend>Clasificación</legend>
           <label>
-            Código de artículo (opcional){' '}
-            <input name="code" maxLength={64} defaultValue={product?.code} />
+            Categoría o subcategoría{' '}
+            <select
+              name="classificationId"
+              defaultValue={product?.classificationId ?? ''}
+            >
+              <option value="">Sin categoría</option>
+              {categoryOptions(categories)}
+            </select>
           </label>
-        </div>
-        <label className="product-description">
-          Descripción{' '}
-          <textarea
-            name="description"
-            rows={6}
-            maxLength={5000}
-            defaultValue={product?.description}
-          />
-        </label>
-      </fieldset>
-      <fieldset className="orders-table catalog-card" disabled={busy}>
-        <legend>Clasificación</legend>
-        <label>
-          Categoría o subcategoría{' '}
-          <select
-            name="classificationId"
-            defaultValue={product?.classificationId ?? ''}
-          >
-            <option value="">Sin categoría</option>
-            {categoryOptions(categories)}
-          </select>
-        </label>
-        {!product?.classificationId && product?.category && (
-          <p>Clasificación anterior: {product.category}</p>
-        )}
-      </fieldset>
-      <fieldset className="orders-table catalog-card" disabled={busy}>
-        <legend>Precios</legend>
-        <div className="shipping-fields">
-          <label>
-            Precio base (ARS){' '}
+          {!product?.classificationId && product?.category && (
+            <p>Clasificación anterior: {product.category}</p>
+          )}
+        </fieldset>
+        <fieldset className="orders-table catalog-card" disabled={busy}>
+          <legend>Precios</legend>
+          <div className="shipping-fields">
+            <label>
+              Precio base (ARS){' '}
+              <input
+                name="price"
+                required
+                type="number"
+                min="0.01"
+                step="0.01"
+                defaultValue={product ? product.priceCents / 100 : ''}
+              />
+            </label>
+            <label>
+              Precio promocional (ARS){' '}
+              <input
+                name="promotion"
+                type="number"
+                min="0.01"
+                step="0.01"
+                defaultValue={
+                  product?.promotionalCents
+                    ? product.promotionalCents / 100
+                    : ''
+                }
+              />
+            </label>
+          </div>
+        </fieldset>
+        <fieldset className="orders-table catalog-card" disabled={busy}>
+          <legend>Variantes y stock</legend>
+          <label className="product-checkbox">
             <input
-              name="price"
-              required
-              type="number"
-              min="0.01"
-              step="0.01"
-              defaultValue={product ? product.priceCents / 100 : ''}
-            />
+              type="checkbox"
+              checked={patterned}
+              onChange={(event) => setPatterned(event.target.checked)}
+            />{' '}
+            Tiene estampado
           </label>
-          <label>
-            Precio promocional (ARS){' '}
-            <input
-              name="promotion"
-              type="number"
-              min="0.01"
-              step="0.01"
-              defaultValue={
-                product?.promotionalCents ? product.promotionalCents / 100 : ''
+          <div className="shipping-form-actions">
+            <button
+              type="button"
+              disabled={rows.length >= 300}
+              onClick={() =>
+                setRows((current) => [
+                  ...current,
+                  {
+                    ...unsetRow,
+                    key: Math.max(...current.map((item) => item.key)) + 1,
+                  },
+                ])
               }
-            />
-          </label>
-        </div>
-      </fieldset>
-      <fieldset className="orders-table catalog-card" disabled={busy}>
-        <legend>Variantes y stock</legend>
-        <label className="product-checkbox">
-          <input
-            type="checkbox"
-            checked={patterned}
-            onChange={(event) => setPatterned(event.target.checked)}
-          />{' '}
-          Tiene estampado
-        </label>
-        <div className="shipping-form-actions">
-          <button
-            type="button"
-            disabled={rows.length >= 300}
-            onClick={() =>
-              setRows((current) => [
-                ...current,
-                {
-                  ...unsetRow,
-                  key: Math.max(...current.map((item) => item.key)) + 1,
-                },
-              ])
-            }
-          >
-            Agregar variante
-          </button>
-        </div>
-        {rows.map((row, index) => (
-          <fieldset key={row.key} className="product-variant">
-            <legend>
-              Variante {index + 1}
-              {row.sku && ' · ' + row.sku}
-            </legend>
-            <div className="shipping-fields">
-              <label>
-                Talle{' '}
-                <select
-                  required
-                  value={row.sizeId}
-                  onChange={(event) =>
-                    update(row.key, { sizeId: event.target.value })
-                  }
-                >
-                  <option value="">Seleccioná</option>
-                  {opts('size').map(option)}
-                </select>
-              </label>
-              {patterned && (
+            >
+              Agregar variante
+            </button>
+          </div>
+          {rows.map((row, index) => (
+            <fieldset key={row.key} className="product-variant">
+              <legend>
+                Variante {index + 1}
+                {row.sku && ' · ' + row.sku}
+              </legend>
+              <div className="shipping-fields">
                 <label>
-                  Estampado{' '}
+                  Talle{' '}
                   <select
                     required
-                    value={row.patternId ?? ''}
+                    value={row.sizeId}
                     onChange={(event) =>
-                      update(row.key, { patternId: event.target.value || null })
+                      update(row.key, { sizeId: event.target.value })
                     }
                   >
                     <option value="">Seleccioná</option>
-                    {opts('pattern').map(option)}
+                    {opts('size').map(option)}
                   </select>
                 </label>
-              )}
-              <label>
-                Color{' '}
-                <select
-                  required
-                  value={row.colorId}
-                  onChange={(event) =>
-                    update(row.key, { colorId: event.target.value })
-                  }
-                >
-                  <option value="">Seleccioná</option>
-                  {opts('color').map(option)}
-                </select>
-              </label>
-              <label>
-                Stock físico{' '}
-                <input
-                  type="number"
-                  required
-                  min={0}
-                  max={1000000}
-                  value={Number.isNaN(row.counted) ? '' : row.counted}
-                  onChange={(event) =>
-                    update(row.key, { counted: event.target.valueAsNumber })
-                  }
-                />
-              </label>
-              <label>
-                Precio propio (opcional){' '}
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  defaultValue={
-                    row.priceCents == null ? '' : row.priceCents / 100
-                  }
-                  onChange={(event) =>
-                    update(row.key, { priceCents: price(event.target.value) })
-                  }
-                />
-              </label>
-            </div>
-            {rows.length > 1 && (
-              <div className="shipping-form-actions">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setRows((current) =>
-                      current.filter((item) => item.key !== row.key),
-                    )
-                  }
-                >
-                  Quitar variante
-                </button>
-              </div>
-            )}
-          </fieldset>
-        ))}
-      </fieldset>
-      <fieldset
-        className="orders-table catalog-card"
-        disabled={busy || uploading}
-      >
-        <legend>Imágenes</legend>
-        <input
-          ref={fileInput}
-          type="file"
-          hidden
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          aria-label="Fotos del producto"
-          onChange={(event) => {
-            void upload(Array.from(event.currentTarget.files ?? []));
-            event.currentTarget.value = '';
-          }}
-        />
-        <button
-          type="button"
-          className="pattern-dropzone"
-          data-dragging={uploadHover}
-          onClick={() => fileInput.current?.click()}
-          onDragOver={(event) => {
-            if (!event.dataTransfer.types.includes('Files')) return;
-            event.preventDefault();
-            setUploadHover(true);
-          }}
-          onDragLeave={() => setUploadHover(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setUploadHover(false);
-            if (!busy) void upload(Array.from(event.dataTransfer.files));
-          }}
-        >
-          <strong>
-            {uploading
-              ? 'Preparando imágenes…'
-              : 'Arrastrá las imágenes o elegí archivos'}
-          </strong>
-          <span>JPG, PNG o WebP · hasta 16 fotos</span>
-        </button>
-        {gallery.length > 1 && (
-          <p className="product-gallery-hint">
-            Arrastrá las fotos para cambiar su orden.
-          </p>
-        )}
-        {imageError && <p role="alert">{imageError}</p>}
-        <div className="product-gallery">
-          {gallery.map((photo, index) => (
-            <div
-              className="product-photo"
-              data-cover={photo.cover}
-              data-drop-target={dropTarget === index && dragged !== index}
-              key={index}
-              onDragStart={(event) => {
-                setDragged(index);
-                event.dataTransfer.effectAllowed = 'move';
-                event.dataTransfer.setData('text/plain', String(index));
-              }}
-              onDragEnd={() => {
-                setDragged(undefined);
-                setDropTarget(undefined);
-              }}
-              onDragOver={(event) => {
-                if (dragged !== undefined) {
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = 'move';
-                  setDropTarget(index);
-                }
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                if (dragged !== undefined) move(dragged, index);
-                setDragged(undefined);
-                setDropTarget(undefined);
-              }}
-            >
-              <div className="product-preview-anchor" draggable>
-                <img
-                  className="product-drag-image"
-                  src={photo.src}
-                  alt={'Imagen ' + (index + 1)}
-                  draggable={false}
-                />
-                <button
-                  type="button"
-                  className="product-zoom"
-                  aria-label={'Ampliar imagen ' + (index + 1)}
-                  title="Ampliar foto"
-                  onClick={() => {
-                    setPreview({
-                      src: photo.src,
-                      label: 'Imagen ' + (index + 1),
-                    });
-                    previewDialog.current?.showModal();
-                  }}
-                >
-                  <svg
-                    aria-hidden="true"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  >
-                    <circle cx="10.5" cy="10.5" r="6.5" />
-                    <path d="m16 16 5 5M7.5 10.5h6m-3-3v6" />
-                  </svg>
-                </button>
-              </div>
-              <label className="product-photo-color">
-                Color{' '}
-                <select
-                  aria-describedby={
-                    photo.colorId ? undefined : 'photo-color-scope-' + index
-                  }
-                  value={photo.colorId ?? ''}
-                  onChange={(event) => {
-                    const value = event.target.value || null;
-                    setGallery((current) =>
-                      current.map((item, key) =>
-                        key === index
-                          ? { ...item, colorId: value, cover: false }
-                          : item,
-                      ),
-                    );
-                  }}
-                >
-                  <option value="">Todos los colores</option>
-                  {selectedColors.map(option)}
-                </select>
-                {!photo.colorId && (
-                  <span
-                    className="product-color-tooltip"
-                    role="tooltip"
-                    id={'photo-color-scope-' + index}
-                  >
-                    {photo.patternId
-                      ? 'Todos los colores de este estampado'
-                      : 'Todos los colores de este producto'}
-                  </span>
+                {patterned && (
+                  <label>
+                    Estampado{' '}
+                    <select
+                      required
+                      value={row.patternId ?? ''}
+                      onChange={(event) =>
+                        update(row.key, {
+                          patternId: event.target.value || null,
+                        })
+                      }
+                    >
+                      <option value="">Seleccioná</option>
+                      {opts('pattern').map(option)}
+                    </select>
+                  </label>
                 )}
-              </label>
-              {patterned && (
                 <label>
-                  Estampado{' '}
+                  Color{' '}
                   <select
-                    value={photo.patternId ?? ''}
+                    required
+                    value={row.colorId}
+                    onChange={(event) =>
+                      update(row.key, { colorId: event.target.value })
+                    }
+                  >
+                    <option value="">Seleccioná</option>
+                    {opts('color').map(option)}
+                  </select>
+                </label>
+                <label>
+                  Stock físico{' '}
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    max={1000000}
+                    value={Number.isNaN(row.counted) ? '' : row.counted}
+                    onChange={(event) =>
+                      update(row.key, { counted: event.target.valueAsNumber })
+                    }
+                  />
+                </label>
+                <label>
+                  Precio propio (opcional){' '}
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    defaultValue={
+                      row.priceCents == null ? '' : row.priceCents / 100
+                    }
+                    onChange={(event) =>
+                      update(row.key, { priceCents: price(event.target.value) })
+                    }
+                  />
+                </label>
+              </div>
+              {rows.length > 1 && (
+                <div className="shipping-form-actions">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRows((current) =>
+                        current.filter((item) => item.key !== row.key),
+                      )
+                    }
+                  >
+                    Quitar variante
+                  </button>
+                </div>
+              )}
+            </fieldset>
+          ))}
+        </fieldset>
+        <fieldset
+          className="orders-table catalog-card"
+          disabled={busy || uploading}
+        >
+          <legend>Imágenes</legend>
+          <div className="shipping-form-actions collage-launch">
+            <button
+              type="button"
+              disabled={gallery.length >= 16}
+              onClick={() => setCollageIndex(-1)}
+            >
+              Crear collage
+            </button>
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            hidden
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            aria-label="Fotos del producto"
+            onChange={(event) => {
+              void upload(Array.from(event.currentTarget.files ?? []));
+              event.currentTarget.value = '';
+            }}
+          />
+          <button
+            type="button"
+            className="pattern-dropzone"
+            data-dragging={uploadHover}
+            onClick={() => fileInput.current?.click()}
+            onDragOver={(event) => {
+              if (!event.dataTransfer.types.includes('Files')) return;
+              event.preventDefault();
+              setUploadHover(true);
+            }}
+            onDragLeave={() => setUploadHover(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setUploadHover(false);
+              if (!busy) void upload(Array.from(event.dataTransfer.files));
+            }}
+          >
+            <strong>
+              {uploading
+                ? 'Preparando imágenes…'
+                : 'Arrastrá las imágenes o elegí archivos'}
+            </strong>
+            <span>JPG, PNG o WebP · hasta 16 fotos</span>
+          </button>
+          {gallery.length > 1 && (
+            <p className="product-gallery-hint">
+              Arrastrá las fotos para cambiar su orden.
+            </p>
+          )}
+          {imageError && <p role="alert">{imageError}</p>}
+          <div className="product-gallery">
+            {gallery.map((photo, index) => (
+              <div
+                className="product-photo"
+                data-cover={photo.cover}
+                data-drop-target={dropTarget === index && dragged !== index}
+                key={index}
+                onDragStart={(event) => {
+                  setDragged(index);
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('text/plain', String(index));
+                }}
+                onDragEnd={() => {
+                  setDragged(undefined);
+                  setDropTarget(undefined);
+                }}
+                onDragOver={(event) => {
+                  if (dragged !== undefined) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    setDropTarget(index);
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (dragged !== undefined) move(dragged, index);
+                  setDragged(undefined);
+                  setDropTarget(undefined);
+                }}
+              >
+                <div className="product-preview-anchor" draggable>
+                  <img
+                    className="product-drag-image"
+                    src={photo.src}
+                    alt={'Imagen ' + (index + 1)}
+                    draggable={false}
+                  />
+                  <button
+                    type="button"
+                    className="product-zoom"
+                    aria-label={'Ampliar imagen ' + (index + 1)}
+                    title="Ampliar foto"
+                    onClick={() => {
+                      setPreview({
+                        src: photo.src,
+                        label: 'Imagen ' + (index + 1),
+                      });
+                      previewDialog.current?.showModal();
+                    }}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    >
+                      <circle cx="10.5" cy="10.5" r="6.5" />
+                      <path d="m16 16 5 5M7.5 10.5h6m-3-3v6" />
+                    </svg>
+                  </button>
+                </div>
+                <label className="product-photo-color">
+                  Color{' '}
+                  <select
+                    aria-describedby={
+                      photo.colorId ? undefined : 'photo-color-scope-' + index
+                    }
+                    value={photo.colorId ?? ''}
                     onChange={(event) => {
                       const value = event.target.value || null;
                       setGallery((current) =>
                         current.map((item, key) =>
                           key === index
-                            ? { ...item, patternId: value, cover: false }
+                            ? { ...item, colorId: value, cover: false }
                             : item,
                         ),
                       );
                     }}
                   >
-                    <option value="">Cualquier estampado</option>
-                    {selectedPatterns.map(option)}
+                    <option value="">Todos los colores</option>
+                    {selectedColors.map(option)}
                   </select>
+                  {!photo.colorId && (
+                    <span
+                      className="product-color-tooltip"
+                      role="tooltip"
+                      id={'photo-color-scope-' + index}
+                    >
+                      {photo.patternId
+                        ? 'Todos los colores de este estampado'
+                        : 'Todos los colores de este producto'}
+                    </span>
+                  )}
                 </label>
-              )}
-              <div className="shipping-row-actions product-photo-actions">
-                <button
-                  type="button"
-                  className="product-cover-button"
-                  aria-pressed={photo.cover}
-                  onClick={() => selectCover(index)}
-                >
-                  {photo.cover ? 'Portada seleccionada' : 'Seleccionar portada'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setGallery((current) =>
-                      current.filter((_, key) => key !== index),
-                    )
-                  }
-                >
-                  Quitar
-                </button>
+                {patterned && (
+                  <label>
+                    Estampado{' '}
+                    <select
+                      value={photo.patternId ?? ''}
+                      onChange={(event) => {
+                        const value = event.target.value || null;
+                        setGallery((current) =>
+                          current.map((item, key) =>
+                            key === index
+                              ? { ...item, patternId: value, cover: false }
+                              : item,
+                          ),
+                        );
+                      }}
+                    >
+                      <option value="">Cualquier estampado</option>
+                      {selectedPatterns.map(option)}
+                    </select>
+                  </label>
+                )}
+                {photo.collage && (
+                  <button type="button" onClick={() => setCollageIndex(index)}>
+                    Editar collage
+                  </button>
+                )}
+                <div className="shipping-row-actions product-photo-actions">
+                  <button
+                    type="button"
+                    className="product-cover-button"
+                    aria-pressed={photo.cover}
+                    onClick={() => selectCover(index)}
+                  >
+                    {photo.cover
+                      ? 'Portada seleccionada'
+                      : 'Seleccionar portada'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setGallery((current) =>
+                        current.filter((_, key) => key !== index),
+                      )
+                    }
+                  >
+                    Quitar
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </fieldset>
-      <dialog
-        ref={previewDialog}
-        className="product-preview-dialog"
-        aria-label="Vista ampliada de la foto"
-        onClose={() => setPreview(undefined)}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
-      >
-        <button type="button" onClick={() => previewDialog.current?.close()}>
-          Cerrar foto
-        </button>
-        {preview && <img src={preview.src} alt={preview.label} />}
-      </dialog>
-      <fieldset className="orders-table catalog-card" disabled={busy}>
-        <legend>Publicación</legend>
-        {product?.archived && <p>Producto archivado.</p>}
-        <div className="shipping-row-actions">
-          <label className="product-checkbox">
-            <input
-              name="web"
-              type="checkbox"
-              defaultChecked={product?.web}
-              disabled={product?.archived}
-            />{' '}
-            Visible en web
-          </label>
-          <label className="product-checkbox">
-            <input
-              name="pos"
-              type="checkbox"
-              defaultChecked={product?.pos}
-              disabled={product?.archived}
-            />{' '}
-            Disponible en POS
-          </label>
-          <label className="product-checkbox">
-            <input
-              name="popular"
-              type="checkbox"
-              defaultChecked={product?.popular}
-            />{' '}
-            Popular
-          </label>
-          <label className="product-checkbox">
-            <input
-              name="restocked"
-              type="checkbox"
-              defaultChecked={product?.restocked}
-            />{' '}
-            Volvió el stock
-          </label>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        <div className="shipping-form-actions">
-          <button type="button" onClick={() => onDone(false)}>
-            Cancelar
+            ))}
+          </div>
+        </fieldset>
+        <dialog
+          ref={previewDialog}
+          className="product-preview-dialog"
+          aria-label="Vista ampliada de la foto"
+          onClose={() => setPreview(undefined)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget)
+              event.currentTarget.close();
+          }}
+        >
+          <button type="button" onClick={() => previewDialog.current?.close()}>
+            Cerrar foto
           </button>
-          <button className="shipping-primary" disabled={uploading}>
-            {product ? 'Guardar cambios' : 'Guardar producto'}
-          </button>
-        </div>
-      </fieldset>
-    </form>
+          {preview && <img src={preview.src} alt={preview.label} />}
+        </dialog>
+        <fieldset className="orders-table catalog-card" disabled={busy}>
+          <legend>Publicación</legend>
+          {product?.archived && <p>Producto archivado.</p>}
+          <div className="shipping-row-actions">
+            <label className="product-checkbox">
+              <input
+                name="web"
+                type="checkbox"
+                defaultChecked={product?.web}
+                disabled={product?.archived}
+              />{' '}
+              Visible en web
+            </label>
+            <label className="product-checkbox">
+              <input
+                name="pos"
+                type="checkbox"
+                defaultChecked={product?.pos}
+                disabled={product?.archived}
+              />{' '}
+              Disponible en POS
+            </label>
+            <label className="product-checkbox">
+              <input
+                name="popular"
+                type="checkbox"
+                defaultChecked={product?.popular}
+              />{' '}
+              Popular
+            </label>
+            <label className="product-checkbox">
+              <input
+                name="restocked"
+                type="checkbox"
+                defaultChecked={product?.restocked}
+              />{' '}
+              Volvió el stock
+            </label>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          <div className="shipping-form-actions">
+            <button type="button" onClick={() => onDone(false)}>
+              Cancelar
+            </button>
+            <button className="shipping-primary" disabled={uploading}>
+              {product ? 'Guardar cambios' : 'Guardar producto'}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+      {collageIndex !== undefined && (
+        <CollageEditor
+          initial={gallery[collageIndex]?.collage}
+          sources={gallery
+            .filter((photo) => !photo.collage)
+            .map((photo) => ({
+              src: photo.src,
+              color:
+                selectedColors.find((color) => color.id === photo.colorId)
+                  ?.name ?? '',
+            }))}
+          prepare={(file) => photoData(file, 760, 40000)}
+          close={() => setCollageIndex(undefined)}
+          save={(src, collage) => {
+            setGallery((current) =>
+              collageIndex === -1
+                ? [
+                    ...current,
+                    {
+                      src,
+                      collage,
+                      colorId: null,
+                      patternId: null,
+                      cover: false,
+                    },
+                  ]
+                : current.map((photo, index) =>
+                    index === collageIndex ? { ...photo, src, collage } : photo,
+                  ),
+            );
+            setCollageIndex(undefined);
+          }}
+        />
+      )}
+    </>
   );
 }
 
-async function photoData(file: File) {
+async function photoData(file: File, maxEdge = 1200, maxLength = 200000) {
   if (
     !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
     file.size > 15_000_000
@@ -1395,7 +1461,7 @@ async function photoData(file: File) {
     throw new Error('No se pudo leer ' + file.name + '.');
   });
   try {
-    const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+    const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.width * scale));
     canvas.height = Math.max(1, Math.round(image.height * scale));
@@ -1404,9 +1470,9 @@ async function photoData(file: File) {
     context.fillStyle = '#fff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.84, 0.65, 0.45, 0.28]) {
+    for (const quality of [0.84, 0.65, 0.45, 0.28, 0.18]) {
       const data = canvas.toDataURL('image/jpeg', quality);
-      if (data.length <= 200000) return data;
+      if (data.length <= maxLength) return data;
     }
     throw new Error(
       'La imagen es demasiado compleja. Probá con una versión más pequeña.',

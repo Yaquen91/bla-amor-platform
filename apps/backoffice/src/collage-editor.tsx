@@ -1,0 +1,619 @@
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import './collage-editor.css';
+
+export type CollageLabel = { text: string; x: number; y: number };
+type Panel = { src: string; label: CollageLabel; x: number; y: number };
+export type Collage = { layout: string; title: CollageLabel; panels: Panel[] };
+type PhotoSource = { src: string; color: string };
+type Box = { x: number; y: number; w: number; h: number };
+type Template = { id: string; name: string; boxes: Box[]; landscape?: boolean };
+
+function rows(...counts: number[]): Box[] {
+  return counts.flatMap((count, row) =>
+    Array.from({ length: count }, (_, column) => ({
+      x: column / count,
+      y: row / counts.length,
+      w: 1 / count,
+      h: 1 / counts.length,
+    })),
+  );
+}
+
+export const templates: Template[] = [
+  { id: '2', name: '2 lado a lado', boxes: rows(2) },
+  { id: '2-1', name: '2 arriba + 1 abajo', boxes: rows(2, 1) },
+  {
+    id: 'stack-right',
+    name: '2 a la izquierda + 1 grande',
+    landscape: true,
+    boxes: [
+      { x: 0, y: 0, w: 0.43, h: 0.5 },
+      { x: 0, y: 0.5, w: 0.43, h: 0.5 },
+      { x: 0.43, y: 0, w: 0.57, h: 1 },
+    ],
+  },
+  { id: '2-2', name: '2 + 2', boxes: rows(2, 2) },
+  { id: '2-3', name: '2 arriba + 3 abajo', boxes: rows(2, 3) },
+  { id: '3-2', name: '3 arriba + 2 abajo', boxes: rows(3, 2) },
+  { id: '3-3', name: '3 + 3', boxes: rows(3, 3) },
+  { id: '3-4', name: '3 arriba + 4 abajo', boxes: rows(3, 4) },
+  { id: '4-3', name: '4 arriba + 3 abajo', boxes: rows(4, 3) },
+  { id: '4-4', name: '4 + 4', boxes: rows(4, 4) },
+  { id: '3-3-2', name: '3 + 3 + 2', boxes: rows(3, 3, 2) },
+];
+
+const defaultCaption = { text: '', x: 0.5, y: 0.88 };
+const defaultTitle = { text: '', x: 0.5, y: 0.5 };
+const clamp = (value: number) => Math.max(0, Math.min(1, value));
+const panelFrom = (src: string, color = ''): Panel => ({
+  src,
+  label: { ...defaultCaption, text: color },
+  x: 0.5,
+  y: 0.5,
+});
+
+function Label({
+  label,
+  region,
+  change,
+}: {
+  label: CollageLabel;
+  region: Box;
+  change: (value: CollageLabel) => void;
+}) {
+  const drag = useRef<
+    { x: number; y: number; region: DOMRect; id: number } | undefined
+  >(undefined);
+  function start(event: PointerEvent<HTMLSpanElement>) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    const rect = event.currentTarget
+      .closest('.collage-stage')
+      ?.getBoundingClientRect();
+    if (!rect) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      region: rect,
+      id: event.pointerId,
+    };
+  }
+  return (
+    <span
+      className="collage-caption"
+      style={{
+        left: 100 * (region.x + region.w * label.x) + '%',
+        top: 100 * (region.y + region.h * label.y) + '%',
+        maxWidth: region.w * 96 + '%',
+        transform:
+          'translate(' + -label.x * 100 + '%, ' + -label.y * 100 + '%)',
+      }}
+      onPointerDown={start}
+      onPointerMove={(event) => {
+        const previous = drag.current;
+        if (!previous || previous.id !== event.pointerId) return;
+        change({
+          ...label,
+          x: clamp(
+            label.x +
+              (event.clientX - previous.x) / (previous.region.width * region.w),
+          ),
+          y: clamp(
+            label.y +
+              (event.clientY - previous.y) /
+                (previous.region.height * region.h),
+          ),
+        });
+        drag.current = { ...previous, x: event.clientX, y: event.clientY };
+      }}
+      onLostPointerCapture={() => {
+        drag.current = undefined;
+      }}
+    >
+      {label.text}
+    </span>
+  );
+}
+
+export function CollageEditor({
+  initial,
+  sources,
+  prepare,
+  close,
+  save,
+}: {
+  initial?: Collage;
+  sources: PhotoSource[];
+  prepare: (file: File) => Promise<string>;
+  close: () => void;
+  save: (src: string, collage: Collage) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const [panels, setPanels] = useState<Panel[]>(initial?.panels ?? []);
+  const [layout, setLayout] = useState(initial?.layout ?? '');
+  const [title, setTitle] = useState<CollageLabel>(
+    initial?.title ?? defaultTitle,
+  );
+  const [selected, setSelected] = useState(0);
+  const [dragged, setDragged] = useState<number>();
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+  const [over, setOver] = useState(false);
+  const options = templates.filter(
+    (item) => item.boxes.length === panels.length,
+  );
+  const template = options.find((item) => item.id === layout) ?? options[0];
+  const current = panels[selected];
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  function update(index: number, values: Partial<Panel>) {
+    setPanels((items) =>
+      items.map((item, key) => (key === index ? { ...item, ...values } : item)),
+    );
+  }
+
+  async function add(make: (() => Promise<Panel>)[]) {
+    if (!make.length || working) return;
+    setError('');
+    if (panels.length + make.length > 8) {
+      setError('El collage admite hasta ocho fotos.');
+      return;
+    }
+    setWorking(true);
+    try {
+      const next: Panel[] = [];
+      for (const factory of make) next.push(await factory());
+      setPanels((items) => [...items, ...next]);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : 'No se pudieron cargar las fotos.',
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  function upload(list: FileList | null) {
+    void add(
+      Array.from(list ?? []).map(
+        (file) => async () => panelFrom(await prepare(file)),
+      ),
+    );
+  }
+
+  async function confirm() {
+    if (!template || working) return;
+    setWorking(true);
+    setError('');
+    try {
+      const collage = { layout: template.id, title, panels };
+      save(await renderCollage(template, collage), collage);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : 'No se pudo crear el collage.',
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="collage-dialog"
+      aria-labelledby="collage-title"
+      onClose={close}
+    >
+      <div className="collage-header">
+        <h2 id="collage-title">
+          {initial ? 'Editar collage' : 'Crear collage'}
+        </h2>
+        <button type="button" onClick={() => dialog.current?.close()}>
+          Cerrar
+        </button>
+      </div>
+      <div className="collage-editor">
+        <div>
+          <input
+            ref={files}
+            type="file"
+            hidden
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Fotos del collage"
+            onChange={(event) => {
+              upload(event.currentTarget.files);
+              event.currentTarget.value = '';
+            }}
+          />
+          <button
+            type="button"
+            className="pattern-dropzone"
+            disabled={working || panels.length >= 8}
+            data-dragging={over}
+            onClick={() => files.current?.click()}
+            onDragOver={(event) => {
+              if (event.dataTransfer.types.includes('Files')) {
+                event.preventDefault();
+                setOver(true);
+              }
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setOver(false);
+              upload(event.dataTransfer.files);
+            }}
+          >
+            <strong>Arrastrá fotos o elegí archivos</strong>
+            <span>{panels.length} de 8 fotos · mínimo 2</span>
+          </button>
+          {sources.length > 0 && (
+            <details className="collage-sources">
+              <summary>Usar fotos de la galería</summary>
+              <div>
+                {sources.map((item, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    disabled={working || panels.length >= 8}
+                    aria-label={
+                      'Agregar foto de galería ' +
+                      (index + 1) +
+                      (item.color ? ' · ' + item.color : '')
+                    }
+                    onClick={() =>
+                      void add([
+                        async () => {
+                          const response = await fetch(item.src);
+                          const blob = await response.blob();
+                          return panelFrom(
+                            await prepare(
+                              new File([blob], 'foto de galería', {
+                                type: blob.type,
+                              }),
+                            ),
+                            item.color,
+                          );
+                        },
+                      ])
+                    }
+                  >
+                    <img src={item.src} alt="" />
+                    {item.color || 'Foto ' + (index + 1)}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+          {options.length > 0 && (
+            <fieldset className="collage-layouts">
+              <legend>Distribución</legend>
+              {options.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  aria-pressed={template?.id === item.id}
+                  onClick={() => setLayout(item.id)}
+                >
+                  <span className="collage-layout-symbol" aria-hidden="true">
+                    {item.boxes.map((box, index) => (
+                      <i key={index} style={boxStyle(box)} />
+                    ))}
+                  </span>
+                  {item.name}
+                </button>
+              ))}
+            </fieldset>
+          )}
+          <label>
+            Rótulo general{' '}
+            <input
+              maxLength={42}
+              value={title.text}
+              onChange={(event) =>
+                setTitle({ ...title, text: event.target.value })
+              }
+            />
+          </label>
+          {title.text && (
+            <div className="shipping-row-actions collage-presets">
+              <button
+                type="button"
+                onClick={() => setTitle({ ...title, x: 0.5, y: 0.5 })}
+              >
+                Centro
+              </button>
+              <button
+                type="button"
+                onClick={() => setTitle({ ...title, x: 0.5, y: 0.94 })}
+              >
+                Al pie
+              </button>
+            </div>
+          )}
+          {current && (
+            <fieldset className="collage-panel-settings">
+              <legend>Foto {selected + 1}</legend>
+              <label>
+                Etiqueta{' '}
+                <input
+                  maxLength={28}
+                  value={current.label.text}
+                  onChange={(event) =>
+                    update(selected, {
+                      label: { ...current.label, text: event.target.value },
+                    })
+                  }
+                />
+              </label>
+              {current.label.text && (
+                <div className="shipping-row-actions collage-presets">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      update(selected, {
+                        label: { ...current.label, x: 0.5, y: 0.88 },
+                      })
+                    }
+                  >
+                    Al pie
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      update(selected, {
+                        label: { ...current.label, x: 0.5, y: 0.5 },
+                      })
+                    }
+                  >
+                    Centro
+                  </button>
+                </div>
+              )}
+              <label>
+                Encuadre horizontal{' '}
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={current.x}
+                  onChange={(event) =>
+                    update(selected, { x: event.target.valueAsNumber })
+                  }
+                />
+              </label>
+              <label>
+                Encuadre vertical{' '}
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={current.y}
+                  onChange={(event) =>
+                    update(selected, { y: event.target.valueAsNumber })
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setPanels((items) =>
+                    items.filter((_, index) => index !== selected),
+                  );
+                  setSelected(Math.max(0, selected - 1));
+                }}
+              >
+                Quitar foto
+              </button>
+            </fieldset>
+          )}
+        </div>
+        <div>
+          <h3>Vista previa</h3>
+          {template ? (
+            <>
+              <p>
+                Arrastrá las fotos para intercambiarlas y las etiquetas para
+                moverlas.
+              </p>
+              <div
+                className="collage-stage"
+                data-landscape={!!template.landscape}
+              >
+                {panels.map((panel, index) => (
+                  <button
+                    className="collage-cell"
+                    type="button"
+                    key={index}
+                    draggable
+                    style={boxStyle(template.boxes[index]!)}
+                    aria-label={'Seleccionar foto ' + (index + 1)}
+                    aria-pressed={index === selected}
+                    onClick={() => setSelected(index)}
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', String(index));
+                      setDragged(index);
+                    }}
+                    onDragEnd={() => setDragged(undefined)}
+                    onDragOver={(event) => {
+                      if (dragged !== undefined) event.preventDefault();
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      if (dragged === undefined || dragged === index) return;
+                      setPanels((items) =>
+                        items.map((item, key) =>
+                          key === index
+                            ? items[dragged]!
+                            : key === dragged
+                              ? items[index]!
+                              : item,
+                        ),
+                      );
+                      setSelected(index);
+                      setDragged(undefined);
+                    }}
+                  >
+                    <img
+                      src={panel.src}
+                      alt=""
+                      draggable={false}
+                      style={{
+                        objectPosition:
+                          panel.x * 100 + '% ' + panel.y * 100 + '%',
+                      }}
+                    />
+                  </button>
+                ))}
+                {panels.map(
+                  (panel, index) =>
+                    panel.label.text && (
+                      <Label
+                        key={index}
+                        region={template.boxes[index]!}
+                        label={panel.label}
+                        change={(label) => update(index, { label })}
+                      />
+                    ),
+                )}
+                {title.text && (
+                  <Label
+                    region={{ x: 0, y: 0, w: 1, h: 1 }}
+                    label={title}
+                    change={setTitle}
+                  />
+                )}
+              </div>
+            </>
+          ) : panels.length ? (
+            <button
+              type="button"
+              className="collage-first"
+              onClick={() => setSelected(0)}
+            >
+              <img src={panels[0]?.src} alt="Primera foto" />
+            </button>
+          ) : (
+            <p>Agregá al menos dos fotos para elegir una distribución.</p>
+          )}
+        </div>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="shipping-form-actions">
+        <button type="button" onClick={() => dialog.current?.close()}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="shipping-primary"
+          disabled={!template || working}
+          onClick={() => void confirm()}
+        >
+          {working
+            ? 'Preparando…'
+            : initial
+              ? 'Guardar collage'
+              : 'Agregar collage'}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+function boxStyle(box: Box) {
+  return {
+    left: box.x * 100 + '%',
+    top: box.y * 100 + '%',
+    width: box.w * 100 + '%',
+    height: box.h * 100 + '%',
+  };
+}
+
+async function renderCollage(template: Template, collage: Collage) {
+  const images = await Promise.all(
+    collage.panels.map(async (panel) => {
+      const image = new Image();
+      image.src = panel.src;
+      await image.decode();
+      return image;
+    }),
+  );
+  const canvas = document.createElement('canvas');
+  for (const width of [1200, 960, 720, 540]) {
+    const height = Math.round(width * (template.landscape ? 2 / 3 : 1.25));
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('No se pudo preparar el collage.');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, width, height);
+    const gap = width * 0.006;
+    function label(value: CollageLabel, box: Box, size: number) {
+      const text = value.text.trim();
+      if (!ctx || !text) return;
+      ctx.font = '700 ' + size + 'px system-ui';
+      const padding = size * 0.34;
+      const w = Math.min(
+        ctx.measureText(text).width + padding * 2,
+        box.w - 2 * gap,
+      );
+      const h = size * 1.5;
+      const x = box.x + gap + (box.w - w - 2 * gap) * value.x;
+      const y = box.y + gap + (box.h - h - 2 * gap) * value.y;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, size * 0.3);
+      ctx.fill();
+      ctx.fillStyle = '#211d1e';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x + w / 2, y + h / 2, w - padding);
+    }
+    const boxes = template.boxes.map((box) => ({
+      x: box.x * width,
+      y: box.y * height,
+      w: box.w * width,
+      h: box.h * height,
+    }));
+    collage.panels.forEach((panel, index) => {
+      const image = images[index]!,
+        box = boxes[index]!;
+      const w = box.w - gap,
+        h = box.h - gap;
+      const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
+      const sw = w / scale,
+        sh = h / scale;
+      ctx.drawImage(
+        image,
+        (image.naturalWidth - sw) * panel.x,
+        (image.naturalHeight - sh) * panel.y,
+        sw,
+        sh,
+        box.x + gap / 2,
+        box.y + gap / 2,
+        w,
+        h,
+      );
+    });
+    collage.panels.forEach((panel, index) =>
+      label(panel.label, boxes[index]!, width * 0.038),
+    );
+    label(collage.title, { x: 0, y: 0, w: width, h: height }, width * 0.046);
+    for (const quality of [0.86, 0.7, 0.5]) {
+      const src = canvas.toDataURL('image/jpeg', quality);
+      if (src.length <= 200000) return src;
+    }
+  }
+  throw new Error('No se pudo ajustar el peso del collage.');
+}
