@@ -360,6 +360,30 @@ export function createCatalogController(
       return this.saveCategory(cookie, origin, body, id);
     }
 
+    @Delete('categories/:id')
+    async deleteCategory(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Param('id') id: string,
+    ) {
+      const { db } = await access(cookie, origin ?? '');
+      return db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(98342)`;
+        if (await tx.catalogCategory.count({ where: { parentId: id } }))
+          throw new ConflictException(
+            'Mové o eliminá las subcategorías antes de eliminar esta categoría.',
+          );
+        if (await tx.catalogProduct.count({ where: { classificationId: id } }))
+          throw new ConflictException(
+            'Reasigná los productos de esta categoría antes de eliminarla.',
+          );
+        const result = await tx.catalogCategory.deleteMany({ where: { id } });
+        if (!result.count)
+          throw new NotFoundException('La categoría ya no está disponible.');
+        return { deleted: true };
+      });
+    }
+
     private async saveCategory(
       cookie: string | undefined,
       origin: string | undefined,

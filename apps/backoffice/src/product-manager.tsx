@@ -71,23 +71,49 @@ const errorText = (error: unknown) =>
 function categoryOptions(categories: Category[]) {
   return categories
     .filter((category) => !category.parentId)
-    .map((parent) => (
-      <optgroup key={parent.id} label={parent.name}>
-        <option value={parent.id}>{parent.name}</option>
-        {categories
-          .filter((child) => child.parentId === parent.id)
-          .map((child) => (
-            <option key={child.id} value={child.id}>
-              {parent.name} / {child.name}
-            </option>
-          ))}
-      </optgroup>
-    ));
+    .flatMap((parent) => [
+      <option key={parent.id} value={parent.id}>
+        {parent.name}
+      </option>,
+      ...categories
+        .filter((child) => child.parentId === parent.id)
+        .map((child) => (
+          <option
+            key={child.id}
+            value={child.id}
+            title={parent.name + ' / ' + child.name}
+          >
+            {'↳ ' + child.name}
+          </option>
+        )),
+    ]);
 }
 
 export function CategoryPanel({ request, categories: initial }: Actions) {
   const [categories, setCategories] = useState(initial);
   const [editing, setEditing] = useState<Category>();
+  const [removing, setRemoving] = useState<Category>();
+  const [message, setMessage] = useState('');
+
+  async function remove() {
+    if (!removing) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await request('/categories/' + removing.id, 'DELETE');
+      setCategories((current) =>
+        current.filter((row) => row.id !== removing.id),
+      );
+      if (editing?.id === removing.id) setEditing(undefined);
+      setRemoving(undefined);
+      setMessage('Categoría eliminada.');
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -128,7 +154,7 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
         <h2>
           {editing ? 'Editar categoría' : 'Agregar categoría o subcategoría'}
         </h2>
-        {error && <p role="alert">{error}</p>}
+        {!removing && error && <p role="alert">{error}</p>}
         <fieldset disabled={busy}>
           <div className="shipping-fields">
             <label>
@@ -168,6 +194,32 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
       </form>
       <section className="orders-table catalog-card">
         <h2>Categorías y subcategorías</h2>
+        {message && <p role="status">{message}</p>}
+        {removing && (
+          <div role="group" aria-label="Confirmar eliminación">
+            <p>¿Eliminar «{removing.name}»?</p>
+            {error && <p role="alert">{error}</p>}
+            <div className="shipping-form-actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setRemoving(undefined);
+                  setError('');
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                Confirmar eliminación
+              </button>
+            </div>
+          </div>
+        )}
         {categories.length ? (
           <div
             className="orders-table-scroll"
@@ -192,16 +244,30 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
                         ?.name ?? '—'}
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setEditing(row);
-                          setError('');
-                        }}
-                      >
-                        Editar
-                      </button>
+                      <div className="shipping-row-actions">
+                        <button
+                          type="button"
+                          disabled={busy || !!removing}
+                          onClick={() => {
+                            setEditing(row);
+                            setError('');
+                          }}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy || !!removing}
+                          aria-label={'Eliminar ' + row.name}
+                          onClick={() => {
+                            setRemoving(row);
+                            setError('');
+                            setMessage('');
+                          }}
+                        >
+                          Eliminar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
