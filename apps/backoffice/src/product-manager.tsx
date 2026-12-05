@@ -827,6 +827,23 @@ function ProductEditor({
           />{' '}
           Tiene estampado
         </label>
+        <div className="shipping-form-actions">
+          <button
+            type="button"
+            disabled={rows.length >= 300}
+            onClick={() =>
+              setRows((current) => [
+                ...current,
+                {
+                  ...unsetRow,
+                  key: Math.max(...current.map((item) => item.key)) + 1,
+                },
+              ])
+            }
+          >
+            Agregar variante
+          </button>
+        </div>
         {rows.map((row, index) => (
           <fieldset key={row.key} className="product-variant">
             <legend>
@@ -919,23 +936,6 @@ function ProductEditor({
             )}
           </fieldset>
         ))}
-        <div className="shipping-form-actions">
-          <button
-            type="button"
-            disabled={rows.length >= 300}
-            onClick={() =>
-              setRows((current) => [
-                ...current,
-                {
-                  ...unsetRow,
-                  key: Math.max(...current.map((item) => item.key)) + 1,
-                },
-              ])
-            }
-          >
-            Agregar variante
-          </button>
-        </div>
       </fieldset>
       <fieldset
         className="orders-table catalog-card"
