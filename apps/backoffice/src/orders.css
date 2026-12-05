@@ -213,7 +213,13 @@ body:has(.orders-shell) {
 }
 
 .orders-table .order-unreviewed {
-  background: #edf7ee;
+  --new-order-background: #edf7ee;
+  background: var(--new-order-background);
+}
+
+.orders-table .order-unreviewed button {
+  background: var(--new-order-background);
+  border-color: #8bad92;
 }
 
 .order-new-label {
