@@ -1,3 +1,4 @@
+import { Customers, Staff } from './users';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import './orders.css';
 import { OrderPrint, type PrintLine } from './order-print';
@@ -213,6 +214,21 @@ export function Orders({
               </button>
             ))}
           </details>
+          <details>
+            <summary>Usuarios</summary>
+            {['Todos los clientes', 'Todos los administradores'].map(
+              (label) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-current={section === label ? 'page' : undefined}
+                  onClick={() => setSection(label)}
+                >
+                  {label}
+                </button>
+              ),
+            )}
+          </details>
         </nav>
       </aside>
       <section className="orders-content">
@@ -331,6 +347,10 @@ export function Orders({
             </div>
             {visible.length === 0 && <p>No hay pedidos que coincidan.</p>}
           </div>
+        ) : section === 'Todos los clientes' ? (
+          <Customers />
+        ) : section === 'Todos los administradores' ? (
+          <Staff />
         ) : (
           <p>Esta sección se habilitará en la etapa de Catálogo.</p>
         )}
