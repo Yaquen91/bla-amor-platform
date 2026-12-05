@@ -87,17 +87,6 @@ async function request<T>(
   return response.json() as Promise<T>;
 }
 
-function imageData(file: File): Promise<string> {
-  if (file.size > 70000)
-    return Promise.reject(new Error('La miniatura debe pesar hasta 70 KB.'));
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
-    reader.readAsDataURL(file);
-  });
-}
-
 export function CatalogPage({ section }: { section: string }) {
   const [data, setData] = useState<Catalog>();
   const [busy, setBusy] = useState(true);
@@ -151,7 +140,7 @@ export function CatalogPage({ section }: { section: string }) {
   const [editingColor, setEditingColor] = useState<Attribute>();
   const [editingSize, setEditingSize] = useState<Attribute>();
   const [removingSize, setRemovingSize] = useState<Attribute>();
-  const [patternFile, setPatternFile] = useState<File | null>(null);
+  const [patternImage, setPatternImage] = useState<string | null>(null);
 
   function changeSize(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -190,20 +179,17 @@ export function CatalogPage({ section }: { section: string }) {
     const form = event.currentTarget;
     const fields = new FormData(form);
     void run(async () => {
-      if (kind === 'pattern' && !patternFile)
-        throw new Error('Elegí una miniatura para el estampado.');
+      if (kind === 'pattern' && !patternImage)
+        throw new Error('Aplicá el recorte antes de agregar el estampado.');
       await request('/attributes', 'POST', {
         kind,
         name: fields.get('name'),
         hex: fields.get('hex'),
         position: Number(fields.get('position') ?? 0),
-        image:
-          kind === 'pattern' && patternFile
-            ? await imageData(patternFile)
-            : null,
+        image: kind === 'pattern' ? patternImage : null,
       });
       form.reset();
-      setPatternFile(null);
+      setPatternImage(null);
       setAttributeVersion((current) => current + 1);
       setData(await request<Catalog>());
     }, 'Valor agregado al catálogo.');
@@ -233,7 +219,11 @@ export function CatalogPage({ section }: { section: string }) {
           <form className="orders-table catalog-card" onSubmit={addAttribute}>
             <h2>Agregar {kinds[kind].toLocaleLowerCase('es-AR')}</h2>
             <fieldset disabled={busy}>
-              <div className="shipping-fields">
+              <div
+                className={
+                  kind === 'pattern' ? 'pattern-fields' : 'shipping-fields'
+                }
+              >
                 <label>
                   {kind === 'color' ? 'Nombre' : kinds[kind]}{' '}
                   <input name="name" required maxLength={80} />
@@ -255,8 +245,8 @@ export function CatalogPage({ section }: { section: string }) {
                 {kind === 'pattern' && (
                   <PatternUpload
                     key={attributeVersion}
-                    file={patternFile}
-                    onChange={setPatternFile}
+                    value={patternImage}
+                    onChange={setPatternImage}
                   />
                 )}
               </div>

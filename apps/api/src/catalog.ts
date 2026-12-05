@@ -156,12 +156,20 @@ export function createCatalogController(
       const kind = string(input.kind, 12);
       if (!kindNames.includes(kind)) throw new BadRequestException();
       const name = string(input.name, 80).toLocaleUpperCase('es-AR');
-      const image = kind === 'pattern' ? string(input.image, 1800000) : null;
+      const image = kind === 'pattern' ? string(input.image, 93400) : null;
       if (
         image &&
         !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(image)
       )
         throw new BadRequestException('Elegí una imagen PNG, JPG o WebP.');
+      if (
+        image &&
+        Buffer.from(image.slice(image.indexOf(',') + 1), 'base64').length >
+          70000
+      )
+        throw new BadRequestException(
+          'La miniatura debe pesar como máximo 70 KB.',
+        );
       return db.catalogAttribute
         .create({
           data: {

@@ -310,3 +310,36 @@
   margin-block-start: 0.5rem;
   object-fit: contain;
 }
+
+.pattern-fields {
+  display: grid;
+  gap: 1rem;
+  max-width: 42rem;
+}
+
+.pattern-crop-frame {
+  display: block;
+  width: min(100%, 25rem);
+  height: auto;
+  box-sizing: border-box;
+  border: 2px solid #81797c;
+  border-radius: 8px;
+  cursor: grab;
+  touch-action: none;
+  margin-block-end: 1rem;
+}
+
+.pattern-crop-frame:active {
+  cursor: grabbing;
+}
+
+.pattern-result {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+}
+
+.pattern-result img {
+  border-radius: 6px;
+}
