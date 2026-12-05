@@ -261,55 +261,34 @@
   color: white;
 }
 
-.orders-shell .product-preview-trigger {
-  display: block;
-  width: 100%;
-  padding: 0;
+.product-preview-anchor {
+  position: relative;
   overflow: hidden;
+  border-radius: 6px;
   background: #f4f1f2;
-  border-color: transparent;
-  cursor: grab;
 }
 
-.product-preview-trigger img {
+.product-photo .product-drag-image {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 4;
   object-fit: contain;
+  cursor: grab;
 }
 
-.product-hover-preview {
-  display: none;
+.product-photo .product-drag-image:active {
+  cursor: grabbing;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .product-gallery:not(:has([data-drop-target='true']))
-    .product-preview-anchor:hover
-    .product-hover-preview {
-    position: fixed;
-    z-index: 30;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-    animation: product-preview-in 120ms ease 350ms both;
-  }
-
-  .product-hover-preview img {
-    max-width: min(72vw, 650px);
-    max-height: 82vh;
-    object-fit: contain;
-    box-shadow: 0 10px 40px #2419204a;
-  }
-}
-
-@keyframes product-preview-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.orders-shell .product-zoom {
+  position: absolute;
+  inset-block-start: 0.375rem;
+  inset-inline-end: 0.375rem;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  background: #fff;
 }
 
 .product-preview-dialog {

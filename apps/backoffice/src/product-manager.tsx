@@ -980,8 +980,7 @@ function ProductEditor({
         </button>
         {gallery.length > 1 && (
           <p className="product-gallery-hint">
-            Arrastrá una foto para reordenarla. Con el teclado, enfocala y usá
-            Alt + flecha.
+            Arrastrá las fotos para cambiar su orden.
           </p>
         )}
         {imageError && <p role="alert">{imageError}</p>}
@@ -1015,37 +1014,18 @@ function ProductEditor({
                 setDropTarget(undefined);
               }}
             >
-              <div className="product-preview-anchor">
+              <div className="product-preview-anchor" draggable>
+                <img
+                  className="product-drag-image"
+                  src={photo.src}
+                  alt={'Imagen ' + (index + 1)}
+                  draggable={false}
+                />
                 <button
                   type="button"
-                  className="product-preview-trigger"
-                  draggable
+                  className="product-zoom"
                   aria-label={'Ampliar imagen ' + (index + 1)}
-                  onKeyDown={(event) => {
-                    if (
-                      !event.altKey ||
-                      ![
-                        'ArrowLeft',
-                        'ArrowRight',
-                        'ArrowUp',
-                        'ArrowDown',
-                      ].includes(event.key)
-                    )
-                      return;
-                    event.preventDefault();
-                    const backwards =
-                      event.key === 'ArrowLeft' || event.key === 'ArrowUp';
-                    const target = index + (backwards ? -1 : 1);
-                    const buttons = event.currentTarget
-                      .closest('.product-gallery')
-                      ?.querySelectorAll<HTMLButtonElement>(
-                        '.product-preview-trigger',
-                      );
-                    if (buttons && target >= 0 && target < buttons.length) {
-                      move(index, target);
-                      buttons[target]?.focus();
-                    }
-                  }}
+                  title="Ampliar foto"
                   onClick={() => {
                     setPreview({
                       src: photo.src,
@@ -1054,11 +1034,20 @@ function ProductEditor({
                     previewDialog.current?.showModal();
                   }}
                 >
-                  <img src={photo.src} alt="" draggable={false} />
+                  <svg
+                    aria-hidden="true"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  >
+                    <circle cx="10.5" cy="10.5" r="6.5" />
+                    <path d="m16 16 5 5M7.5 10.5h6m-3-3v6" />
+                  </svg>
                 </button>
-                <div className="product-hover-preview" aria-hidden="true">
-                  <img src={photo.src} alt="" />
-                </div>
               </div>
               <label>
                 Color{' '}

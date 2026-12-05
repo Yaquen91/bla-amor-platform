@@ -146,6 +146,18 @@ export function Orders({
     documentType: 'order' | 'shipping';
   } | null>(null);
   const [section, setSection] = useState(sectionFromHash);
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => !window.matchMedia('(max-width: 650px)').matches,
+  );
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
+    () =>
+      Object.fromEntries(
+        navigationGroups.map(({ title, links }) => [
+          title,
+          links.some(({ label }) => label === section),
+        ]),
+      ),
+  );
   const [authorization, setAuthorization] = useState<{
     actor: string;
     at: string;
@@ -158,7 +170,13 @@ export function Orders({
 
   useEffect(() => {
     function syncSection() {
-      setSection(sectionFromHash());
+      const next = sectionFromHash();
+      setSection(next);
+      const group = navigationGroups.find(({ links }) =>
+        links.some(({ label }) => label === next),
+      );
+      if (group)
+        setExpandedGroups((current) => ({ ...current, [group.title]: true }));
     }
     window.addEventListener('hashchange', syncSection);
     return () => window.removeEventListener('hashchange', syncSection);
@@ -232,8 +250,12 @@ export function Orders({
   }
 
   return (
-    <div className="orders-shell">
-      <aside className="orders-sidebar">
+    <div className="orders-shell" data-sidebar-open={sidebarOpen}>
+      <aside
+        className="orders-sidebar"
+        id="orders-sidebar"
+        inert={!sidebarOpen}
+      >
         <strong>
           -Bla <span>+</span>Amor
         </strong>
@@ -252,28 +274,52 @@ export function Orders({
           >
             Seguimiento de cobros
           </a>
-          {navigationGroups.map(({ title, links }) => (
-            <details
-              key={title}
-              open={links.some(({ label }) => label === section) || undefined}
-            >
-              <summary>
-                {title}
-                <span className="nav-chevron" aria-hidden="true">
-                  &gt;
-                </span>
-              </summary>
-              {links.map(({ label, id }) => (
-                <a
-                  key={id}
-                  href={`#${id}`}
-                  aria-current={section === label ? 'page' : undefined}
+          {navigationGroups.map(({ title, links }, index) => {
+            const expanded = expandedGroups[title] === true;
+            const panelId = 'orders-nav-group-' + index;
+            return (
+              <div
+                key={title}
+                className="orders-nav-group"
+                data-expanded={expanded}
+              >
+                <button
+                  type="button"
+                  className="orders-nav-trigger"
+                  aria-expanded={expanded}
+                  aria-controls={panelId}
+                  onClick={() =>
+                    setExpandedGroups((current) => ({
+                      ...current,
+                      [title]: !expanded,
+                    }))
+                  }
                 >
-                  {label}
-                </a>
-              ))}
-            </details>
-          ))}
+                  {title}
+                  <span className="nav-chevron" aria-hidden="true">
+                    ›
+                  </span>
+                </button>
+                <div
+                  id={panelId}
+                  className="orders-nav-panel"
+                  inert={!expanded}
+                >
+                  <div className="orders-nav-links">
+                    {links.map(({ label, id }) => (
+                      <a
+                        key={id}
+                        href={'#' + id}
+                        aria-current={section === label ? 'page' : undefined}
+                      >
+                        {label}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
           <a
             href="#metodos-de-envio"
             aria-current={section === 'Métodos de envío' ? 'page' : undefined}
@@ -290,6 +336,15 @@ export function Orders({
       </aside>
       <section className="orders-content">
         <header className="orders-header">
+          <button
+            type="button"
+            className="orders-sidebar-toggle"
+            aria-expanded={sidebarOpen}
+            aria-controls="orders-sidebar"
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            {sidebarOpen ? 'Ocultar menú' : 'Mostrar menú'}
+          </button>
           <div>
             <h1>{section}</h1>
             <p>Administración · Vista de prueba con datos ficticios</p>
