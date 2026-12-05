@@ -1,6 +1,11 @@
 import 'reflect-metadata';
 import {
   Controller,
+  Post,
+  Body,
+  HttpCode,
+  HttpException,
+  BadRequestException,
   Get,
   Headers,
   UnauthorizedException,
@@ -40,6 +45,40 @@ const identity =
 
 @Controller('admin')
 class AdminController {
+  private verificationWindow = { expires: 0, attempts: 0 };
+
+  @Post('verify-stock-password')
+  @HttpCode(204)
+  async verifyStockPassword(
+    @Headers('cookie') cookie: string | undefined,
+    @Headers('origin') origin: string | undefined,
+    @Body('password') password: unknown,
+  ) {
+    if (!origin || !origins.includes(origin)) throw new ForbiddenException();
+    if (!identity) throw new ServiceUnavailableException();
+    const headers = new globalThis.Headers(cookie ? { cookie } : {});
+    const current = await identity.api.getSession({ headers });
+    if (!current) throw new UnauthorizedException();
+    if (current.user.role !== 'administrator') throw new ForbiddenException();
+    if (typeof password !== 'string' || !password || password.length > 128)
+      throw new BadRequestException();
+    const now = Date.now();
+    if (this.verificationWindow.expires <= now) {
+      this.verificationWindow = { expires: now + 60_000, attempts: 0 };
+    }
+    if (this.verificationWindow.attempts >= 5)
+      throw new HttpException('Too many attempts', 429);
+    this.verificationWindow.attempts += 1;
+    const response = await identity.api.verifyPassword({
+      body: { password },
+      headers,
+      asResponse: true,
+    });
+    if (response.status === 400) throw new ForbiddenException();
+    if (response.status === 401) throw new UnauthorizedException();
+    if (!response.ok) throw new ServiceUnavailableException();
+  }
+
   @Get('me')
   async me(@Headers('cookie') cookie?: string) {
     if (!identity)

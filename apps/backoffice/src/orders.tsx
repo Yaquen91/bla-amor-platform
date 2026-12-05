@@ -1,3 +1,4 @@
+import { SiteSettings, initialSettings } from './site-settings';
 import { ShippingMethods, initialShippingMethods } from './shipping-methods';
 import { Customers, Staff } from './users';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -112,6 +113,7 @@ const navigationGroups = [
 
 function sectionFromHash() {
   const id = window.location.hash.slice(1);
+  if (id === 'configuraciones') return 'Configuraciones';
   if (id === 'metodos-de-envio') return 'Métodos de envío';
   return (
     navigationGroups
@@ -138,6 +140,7 @@ export function Orders({
     documentType: 'order' | 'shipping';
   } | null>(null);
   const [section, setSection] = useState(sectionFromHash);
+  const [settings, setSettings] = useState(initialSettings);
   const [shippingMethods, setShippingMethods] = useState(
     initialShippingMethods,
   );
@@ -258,6 +261,12 @@ export function Orders({
           >
             Métodos de envío
           </a>
+          <a
+            href="#configuraciones"
+            aria-current={section === 'Configuraciones' ? 'page' : undefined}
+          >
+            Configuraciones
+          </a>
         </nav>
       </aside>
       <section className="orders-content">
@@ -376,6 +385,8 @@ export function Orders({
             </div>
             {visible.length === 0 && <p>No hay pedidos que coincidan.</p>}
           </div>
+        ) : section === 'Configuraciones' ? (
+          <SiteSettings value={settings} onChange={setSettings} />
         ) : section === 'Métodos de envío' ? (
           <ShippingMethods
             methods={shippingMethods}
