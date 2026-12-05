@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import './orders.css';
+import { OrderPrint, type PrintLine } from './order-print';
 
 type Payment = 'Transferencia' | 'Pago en local';
 
@@ -39,6 +40,43 @@ const orderDate = new Intl.DateTimeFormat('es-AR', {
   timeZone: 'America/Argentina/Buenos_Aires',
 });
 const unitPrice = 12000;
+const printPreviewVariants: PrintLine[] = [
+  {
+    product: 'Remera básica',
+    size: 'L',
+    color: 'Negro',
+    quantity: 2,
+    unitPrice,
+  },
+  {
+    product: 'Vestido de prueba',
+    size: 'M',
+    color: 'Rosa',
+    pattern: {
+      name: 'Rayas',
+      image:
+        'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20fill%3D%22%23ffe8eb%22%2F%3E%3Cpath%20d%3D%22M-8%208%208-8M0%2024%2024%200M8%2032%2032%208M24%2040%2040%2024%22%20stroke%3D%22%238d4453%22%20stroke-width%3D%224%22%2F%3E%3C%2Fsvg%3E',
+    },
+    quantity: 1,
+    unitPrice: 15000,
+  },
+  {
+    product: 'Vestido de prueba',
+    size: 'L',
+    color: 'Rosa',
+    pattern: {
+      name: 'Rayas',
+      image:
+        'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20fill%3D%22%23ffe8eb%22%2F%3E%3Cpath%20d%3D%22M-8%208%208-8M0%2024%2024%200M8%2032%2032%208M24%2040%2040%2024%22%20stroke%3D%22%238d4453%22%20stroke-width%3D%224%22%2F%3E%3C%2Fsvg%3E',
+    },
+    quantity: 2,
+    unitPrice: 15000,
+  },
+];
+const extraTotal = printPreviewVariants.reduce(
+  (sum, line) => sum + line.quantity * line.unitPrice,
+  0,
+);
 const money = new Intl.NumberFormat('es-AR', {
   style: 'currency',
   currency: 'ARS',
@@ -58,6 +96,7 @@ export function Orders({
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState<Order | null>(null);
+  const [printing, setPrinting] = useState<Order | null>(null);
   const visible = orders.filter(({ id }) => String(id).includes(query.trim()));
 
   function openOrder(order: Order) {
@@ -101,6 +140,28 @@ export function Orders({
     );
     setStatus(`Pedido #${selected.id} actualizado en esta vista de prueba.`);
     setSelected(null);
+  }
+
+  if (printing) {
+    return (
+      <OrderPrint
+        id={printing.id}
+        date={orderDate.format(new Date(printing.createdAt))}
+        payment={printing.payment}
+        shipping={printing.shipping}
+        lines={[
+          {
+            product: 'Remera básica',
+            size: 'M',
+            color: 'Negro',
+            quantity: printing.units,
+            unitPrice,
+          },
+          ...printPreviewVariants,
+        ]}
+        close={() => setPrinting(null)}
+      />
+    );
   }
 
   return (
@@ -147,6 +208,7 @@ export function Orders({
                   <th scope="col">Método de pago</th>
                   <th scope="col">Método de envío</th>
                   <th scope="col">Total</th>
+                  <th scope="col">Impresión</th>
                 </tr>
               </thead>
               <tbody>
@@ -170,7 +232,14 @@ export function Orders({
                     </td>
                     <td>{order.payment}</td>
                     <td>{order.shipping}</td>
-                    <td>{money.format(order.units * unitPrice)}</td>
+                    <td>
+                      {money.format(order.units * unitPrice + extraTotal)}
+                    </td>
+                    <td>
+                      <button type="button" onClick={() => setPrinting(order)}>
+                        Ficha A4
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -269,7 +338,9 @@ function OrderEditor({
           </label>
           <p className="order-total">
             Total{' '}
-            <output>{valid ? money.format(units * unitPrice) : '—'}</output>
+            <output>
+              {valid ? money.format(units * unitPrice + extraTotal) : '—'}
+            </output>
           </p>
         </section>
         <label>

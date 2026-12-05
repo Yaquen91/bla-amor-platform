@@ -1,0 +1,105 @@
+.order-print {
+  font:
+    1rem system-ui,
+    sans-serif;
+  color: #211d1e;
+}
+.print-sheet {
+  box-sizing: border-box;
+  max-width: 210mm;
+  margin: 12px auto;
+  padding: clamp(12px, 4vw, 36px);
+}
+.print-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px;
+}
+.print-actions button {
+  font: inherit;
+  min-height: 44px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.print-sheet header {
+  border-bottom: 1px solid #444;
+}
+.print-sheet header strong {
+  font-size: 1.5em;
+}
+.print-sheet header span {
+  color: #cd0029;
+}
+.print-sheet h1 {
+  margin: 6px 0;
+}
+.print-sheet dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.print-sheet dt {
+  font-weight: 700;
+}
+.print-sheet dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.print-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.print-sheet th,
+.print-sheet td {
+  padding: 5px;
+  text-align: start;
+  border: 1px solid #999;
+}
+.print-sheet img {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-inline-end: 6px;
+}
+.print-product h3 {
+  margin-bottom: 5px;
+}
+.print-product-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+}
+.print-grand-total {
+  border-top: 2px solid;
+  padding-top: 8px;
+  text-align: end;
+  font-size: 1.3em;
+  font-weight: 800;
+}
+@page {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  .print-actions {
+    display: none;
+  }
+  .print-sheet {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    font-size: 10pt;
+  }
+  .print-sheet h2,
+  .print-sheet h3 {
+    break-after: avoid;
+  }
+  .print-sheet tr,
+  .print-product-total {
+    break-inside: avoid;
+  }
+}
