@@ -28,6 +28,10 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   role          String    @default("administrator")
+  firstName     String?
+  lastName      String?
+  blocked       Boolean   @default(false)
+  deletedAt     DateTime?
   sessions      Session[]
   accounts      Account[]
 

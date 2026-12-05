@@ -1,21 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import './users.css';
-
-const roles = [
-  'Administrador',
-  'Punto de venta',
-  'Editor de stock',
-  'Punto de control',
-] as const;
-type Role = (typeof roles)[number];
-
-interface Profile {
-  firstName: string;
-  lastName: string;
-  email: string;
-  date: string;
-  role: Role;
-}
 
 const clients = [
   {
@@ -85,82 +69,160 @@ export function Customers() {
   );
 }
 
+const roles = {
+  administrator: 'Administrador',
+  pos: 'Punto de venta',
+  control: 'Punto de control',
+  cashier: 'Caja',
+  stock: 'Editor de stock',
+};
+
+interface Profile {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  name: string;
+  email: string;
+  createdAt: string;
+  role: keyof typeof roles;
+  blocked: boolean;
+}
+
+const api = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3001';
+
+async function staffRequest(path = '', method = 'GET', body?: object) {
+  const response = await fetch(new URL('/admin/staff' + path, api), {
+    method,
+    credentials: 'include',
+    cache: 'no-store',
+    ...(body
+      ? {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      : {}),
+  });
+  if (!response.ok) {
+    const result = (await response.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    throw new Error(
+      response.status === 401
+        ? 'Tu sesión terminó. Volvé a ingresar.'
+        : (result?.message ?? 'No se pudo completar la operación.'),
+    );
+  }
+  return response;
+}
+
 export function Staff() {
-  const [profiles, setProfiles] = useState<Profile[]>([
-    {
-      firstName: 'Operador',
-      lastName: 'de prueba',
-      email: 'operador@example.test',
-      date: '04/12/2026',
-      role: 'Administrador',
-    },
-  ]);
-  const [adding, setAdding] = useState(false);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [actorId, setActorId] = useState('');
+  const [editing, setEditing] = useState<Profile | 'new' | null>(null);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const visible = profiles.filter(({ firstName, lastName, email, role }) =>
-    [firstName, lastName, email, role]
+  const [busy, setBusy] = useState(true);
+  const [removing, setRemoving] = useState<Profile | null>(null);
+
+  async function load() {
+    const response = await staffRequest();
+    const data = (await response.json()) as {
+      profiles: Profile[];
+      actorId: string;
+    };
+    setProfiles(data.profiles);
+    setActorId(data.actorId);
+  }
+
+  useEffect(() => {
+    void load()
+      .catch(() => setError('No se pudieron cargar los perfiles.'))
+      .finally(() => setBusy(false));
+  }, []);
+
+  async function run(action: () => Promise<void>, success: string) {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await action();
+      setEditing(null);
+      setRemoving(null);
+      setMessage(success);
+      await load();
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : 'No se pudo completar la operación.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    if (data.password !== data.confirmPassword) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
+    delete data.confirmPassword;
+    void run(
+      async () => {
+        await staffRequest(
+          editing === 'new' ? '' : '/' + editing.id,
+          editing === 'new' ? 'POST' : 'PATCH',
+          data,
+        );
+      },
+      editing === 'new' ? 'Perfil creado.' : 'Perfil actualizado.',
+    );
+  }
+
+  const profile = editing === 'new' ? null : editing;
+  const visible = profiles.filter((row) =>
+    [row.name, row.email, roles[row.role]]
       .join(' ')
       .toLocaleLowerCase('es-AR')
       .includes(query.trim().toLocaleLowerCase('es-AR')),
   );
 
-  function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const firstName = String(data.get('firstName') ?? '').trim();
-    const lastName = String(data.get('lastName') ?? '').trim();
-    const email = String(data.get('email') ?? '')
-      .trim()
-      .toLowerCase();
-    const role = roles.find((candidate) => candidate === data.get('role'));
-    if (!firstName || !lastName || !role || !email.endsWith('@example.test')) {
-      setError(
-        'Completá nombre, apellido, rol y un correo ficticio @example.test.',
-      );
-      return;
-    }
-    if (profiles.some((profile) => profile.email === email)) {
-      setError('Ese correo ya figura en la lista de prueba.');
-      return;
-    }
-    setProfiles((current) => [
-      ...current,
-      {
-        firstName,
-        lastName,
-        email,
-        role,
-        date: new Date().toLocaleDateString('es-AR'),
-      },
-    ]);
-    setAdding(false);
-    setQuery('');
-    setMessage('Perfil de prueba creado en esta vista.');
-  }
-
   return (
-    <div className="orders-table users-section">
-      <p>
-        El alta de prueba permite revisar el formulario. Los perfiles se
-        reinician al salir de esta sección.
-      </p>
-      {adding ? (
-        <form className="staff-form" onSubmit={add}>
-          <h2>Nuevo perfil interno</h2>
-          <div className="staff-fields">
+    <div className="orders-table users-section" aria-busy={busy}>
+      {error && <p role="alert">{error}</p>}
+      {message && <p role="status">{message}</p>}
+      {editing ? (
+        <form className="staff-form" onSubmit={save}>
+          <h2>{profile ? 'Editar perfil interno' : 'Nuevo perfil interno'}</h2>
+          <fieldset className="staff-fields" disabled={busy}>
             <label>
-              Nombre <input name="firstName" required maxLength={80} />
+              Nombre{' '}
+              <input
+                name="firstName"
+                defaultValue={profile?.firstName ?? profile?.name}
+                required
+                maxLength={80}
+              />
             </label>
             <label>
-              Apellido <input name="lastName" required maxLength={80} />
+              Apellido{' '}
+              <input
+                name="lastName"
+                defaultValue={profile?.lastName ?? ''}
+                required
+                maxLength={80}
+              />
             </label>
             <label>
               Correo electrónico{' '}
               <input
                 name="email"
                 type="email"
+                defaultValue={profile?.email}
                 placeholder="persona@example.test"
                 required
                 maxLength={160}
@@ -168,23 +230,59 @@ export function Staff() {
             </label>
             <label>
               Rol{' '}
-              <select aria-label="Rol" name="role" defaultValue="" required>
+              <select name="role" defaultValue={profile?.role ?? ''} required>
                 <option value="" disabled>
                   Seleccioná un rol
                 </option>
-                {roles.map((role) => (
-                  <option key={role}>{role}</option>
+                {Object.entries(roles).map(([value, label]) => (
+                  <option
+                    key={value}
+                    value={value}
+                    disabled={
+                      profile?.id === actorId && value !== 'administrator'
+                    }
+                  >
+                    {label}
+                  </option>
                 ))}
               </select>
             </label>
-          </div>
-          {error && <p role="alert">{error}</p>}
+            <label>
+              {profile ? 'Nueva contraseña (opcional)' : 'Contraseña'}{' '}
+              <input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                minLength={12}
+                maxLength={128}
+                required={!profile}
+              />
+            </label>
+            <label>
+              Repetir contraseña{' '}
+              <input
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                minLength={12}
+                maxLength={128}
+                required={!profile}
+              />
+            </label>
+          </fieldset>
           <div className="staff-actions">
-            <button type="button" onClick={() => setAdding(false)}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setEditing(null);
+                setError('');
+              }}
+            >
               Cancelar
             </button>
-            <button className="staff-primary" type="submit">
-              Crear perfil de prueba
+            <button className="staff-primary" type="submit" disabled={busy}>
+              {profile ? 'Guardar cambios' : 'Crear perfil'}
             </button>
           </div>
         </form>
@@ -202,8 +300,9 @@ export function Staff() {
             <button
               className="staff-primary"
               type="button"
+              disabled={busy || !actorId}
               onClick={() => {
-                setAdding(true);
+                setEditing('new');
                 setError('');
                 setMessage('');
               }}
@@ -211,7 +310,31 @@ export function Staff() {
               Nuevo perfil interno
             </button>
           </div>
-          <p role="status">{message}</p>
+          {removing && (
+            <div role="group" aria-label="Confirmar eliminación">
+              <p>¿Eliminar el acceso de {removing.email}?</p>
+              <div className="staff-actions">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setRemoving(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await staffRequest('/' + removing.id, 'DELETE');
+                    }, 'Perfil eliminado.')
+                  }
+                >
+                  Confirmar eliminación
+                </button>
+              </div>
+            </div>
+          )}
           <div
             className="orders-table-scroll"
             role="region"
@@ -227,6 +350,8 @@ export function Staff() {
                     'Apellido',
                     'Correo electrónico',
                     'Rol',
+                    'Estado',
+                    'Acciones',
                   ].map((label) => (
                     <th scope="col" key={label}>
                       {label}
@@ -235,19 +360,68 @@ export function Staff() {
                 </tr>
               </thead>
               <tbody>
-                {visible.map(({ firstName, lastName, email, date, role }) => (
-                  <tr key={email}>
-                    <td>{date}</td>
-                    <td>{firstName}</td>
-                    <td>{lastName}</td>
-                    <td>{email}</td>
-                    <td>{role}</td>
+                {visible.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      {new Date(row.createdAt).toLocaleDateString('es-AR')}
+                    </td>
+                    <td>{row.firstName ?? row.name}</td>
+                    <td>{row.lastName ?? '—'}</td>
+                    <td>{row.email}</td>
+                    <td>{roles[row.role]}</td>
+                    <td>{row.blocked ? 'Bloqueado' : 'Activo'}</td>
+                    <td>
+                      <div className="staff-actions">
+                        <button
+                          type="button"
+                          disabled={busy || !!removing}
+                          onClick={() => {
+                            setEditing(row);
+                            setError('');
+                            setMessage('');
+                          }}
+                        >
+                          Editar
+                        </button>
+                        {row.id !== actorId && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busy || !!removing}
+                              onClick={() =>
+                                void run(
+                                  async () => {
+                                    await staffRequest('/' + row.id, 'PATCH', {
+                                      blocked: !row.blocked,
+                                    });
+                                  },
+                                  row.blocked
+                                    ? 'Perfil desbloqueado.'
+                                    : 'Perfil bloqueado.',
+                                )
+                              }
+                            >
+                              {row.blocked ? 'Desbloquear' : 'Bloquear'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy || !!removing}
+                              onClick={() => setRemoving(row)}
+                            >
+                              Eliminar
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {visible.length === 0 && <p>No hay perfiles que coincidan.</p>}
+          {!busy && visible.length === 0 && (
+            <p>No hay perfiles que coincidan.</p>
+          )}
         </>
       )}
     </div>

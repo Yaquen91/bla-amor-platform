@@ -77,6 +77,8 @@ function Backoffice() {
           setError('Demasiados intentos. Esperá y volvé a probar.');
         } else if (result.status === 401) {
           setError('El correo o la contraseña son incorrectos.');
+        } else if (result.status === 403) {
+          setError('Esta cuenta está bloqueada o eliminada.');
         } else if (result.status === 404 || result.status >= 500) {
           setError(
             'El servicio de acceso no está disponible. Verificá que PostgreSQL esté activo y volvé a intentar.',

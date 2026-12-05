@@ -36,3 +36,9 @@ El acceso común sigue en /administracion. Además de Caja, cada perfil de prueb
 | --stock | /control-de-stock | Consulta de existencias de ejemplo por variante |
 
 Para dar de alta cada perfil se usa el comando de Caja con la opción correspondiente y un correo ficticio distinto. La sesión determina el perfil en el servidor. Las pantallas muestran talle y color, con estampado opcional. Los ejemplos usan un código por variante. La matriz de control, las imágenes de estampados y el modelo comercial de variantes quedan para la siguiente iteración. La venta, el control de pedidos y los ajustes de inventario requieren sus módulos persistentes.
+
+## Gestión de perfiles internos
+
+Desde Usuarios → Todos los administradores se crean cuentas internas con nombre, apellido, correo local y contraseña. También se pueden editar, bloquear, desbloquear y eliminar. El bloqueo y la eliminación revocan sesiones. La eliminación retira el perfil del listado y conserva su identificador y correo para trazabilidad. Cambiar el correo, rol o contraseña también revoca sesiones. La cuenta en uso conserva su acceso administrativo. Solo la cuenta dueña configurada puede gestionar perfiles con permiso de entrega con saldo.
+
+La gestión está habilitada para desarrollo local con direcciones @example.test. Aplicá las migraciones con pnpm.cmd db:deploy y reiniciá la API antes de usarla.

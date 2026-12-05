@@ -1,4 +1,4 @@
-import { betterAuth } from 'better-auth';
+import { APIError, betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import type { PrismaClient } from './generated/prisma/client.js';
 
@@ -21,6 +21,21 @@ export function createIdentity(
     user: {
       additionalFields: {
         role: { type: 'string', defaultValue: provisionRole, input: false },
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const profile = await db.user.findUnique({
+              where: { id: session.userId },
+            });
+            if (!profile || profile.blocked || profile.deletedAt)
+              throw new APIError('FORBIDDEN', {
+                message: 'Cuenta bloqueada o eliminada.',
+              });
+          },
+        },
       },
     },
     session: { expiresIn: 60 * 60 * 8 },
