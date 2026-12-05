@@ -3,6 +3,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Administrator } from '@bla-amor/contracts';
 import './login.css';
 import { Orders } from './orders';
+import { Cashier } from './cashier';
+
+type Staff =
+  Administrator | (Omit<Administrator, 'role'> & { role: 'cashier' });
 
 const api = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3001';
 
@@ -20,24 +24,38 @@ function call(path: string, body?: object) {
   });
 }
 
-async function loadAdministrator(): Promise<Administrator | null> {
-  const result = await call('/admin/me');
+async function loadStaff(): Promise<Staff | null> {
+  let result = await call('/admin/me');
+  if (result.status === 403) result = await call('/cashier/me');
   if (result.status === 401 || result.status === 403) return null;
   if (!result.ok) throw new Error('API no disponible');
-  return result.json() as Promise<Administrator>;
+  return result.json() as Promise<Staff>;
 }
 
 function Backoffice() {
-  const [admin, setAdmin] = useState<Administrator | null>(null);
+  const [admin, setAdmin] = useState<Staff | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    void loadAdministrator()
+    void loadStaff()
       .then(setAdmin)
       .catch(() => setError('No se pudo comprobar la sesión.'))
       .finally(() => setBusy(false));
   }, []);
+
+  useEffect(() => {
+    if (busy) return;
+    const target = !admin
+      ? '/administracion'
+      : admin.role === 'cashier'
+        ? '/caja'
+        : '/administracion/pedidos';
+    if (window.location.pathname !== target) {
+      const hash = admin?.role === 'administrator' ? window.location.hash : '';
+      window.history.replaceState(null, '', target + hash);
+    }
+  }, [admin, busy]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,7 +83,7 @@ function Backoffice() {
         }
         return;
       }
-      const administrator = await loadAdministrator();
+      const administrator = await loadStaff();
       setAdmin(administrator);
       if (!administrator) setError('La cuenta no tiene acceso administrativo.');
     } catch {
@@ -91,7 +109,9 @@ function Backoffice() {
 
   return (
     <main className={admin ? undefined : 'login-page'}>
-      {admin ? (
+      {admin?.role === 'cashier' ? (
+        <Cashier actor={admin.email} busy={busy} signOut={signOut} />
+      ) : admin ? (
         <Orders actor={admin.email} busy={busy} signOut={signOut} />
       ) : (
         <form className="login-card" onSubmit={signIn} aria-busy={busy}>

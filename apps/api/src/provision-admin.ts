@@ -30,17 +30,26 @@ async function provision() {
   }
   const db = createDatabase(DATABASE_URL);
   try {
-    if (await db.user.count())
+    const role = process.argv.includes('--cashier')
+      ? 'cashier'
+      : 'administrator';
+    if (role === 'administrator' && (await db.user.count({ where: { role } })))
       throw new Error('Ya existe una cuenta en esta base.');
-    const auth = createIdentity(db, AUTH_SECRET, 'http://127.0.0.1:3001', []);
+    const auth = createIdentity(
+      db,
+      AUTH_SECRET,
+      'http://127.0.0.1:3001',
+      [],
+      role,
+    );
     await auth.api.signUpEmail({
       body: {
-        name: 'Administración',
+        name: role === 'cashier' ? 'Caja de prueba' : 'Administración',
         email: LOCAL_ADMIN_EMAIL,
         password: LOCAL_ADMIN_PASSWORD,
       },
     });
-    console.log('Cuenta administradora local creada.');
+    console.log('Cuenta local de prueba creada.');
   } finally {
     await db.$disconnect();
   }

@@ -7,6 +7,7 @@ export function createIdentity(
   secret: string,
   baseURL: string,
   trustedOrigins: string[],
+  provisionRole: 'administrator' | 'cashier' = 'administrator',
 ) {
   if (secret.length < 32)
     throw new Error('AUTH_SECRET debe tener al menos 32 caracteres.');
@@ -18,7 +19,7 @@ export function createIdentity(
     emailAndPassword: { enabled: true, minPasswordLength: 12 },
     user: {
       additionalFields: {
-        role: { type: 'string', defaultValue: 'administrator', input: false },
+        role: { type: 'string', defaultValue: provisionRole, input: false },
       },
     },
     session: { expiresIn: 60 * 60 * 8 },

@@ -96,6 +96,20 @@ class AdminController {
   }
 }
 
+@Controller('cashier')
+class CashierController {
+  @Get('me')
+  async me(@Headers('cookie') cookie?: string) {
+    if (!identity) throw new ServiceUnavailableException();
+    const current = await identity.api.getSession({
+      headers: new globalThis.Headers(cookie ? { cookie } : {}),
+    });
+    if (!current) throw new UnauthorizedException();
+    if (current.user.role !== 'cashier') throw new ForbiddenException();
+    return { id: current.user.id, email: current.user.email, role: 'cashier' };
+  }
+}
+
 @Controller()
 class FoundationController {
   @Get('health')
@@ -130,7 +144,9 @@ class FoundationController {
   }
 }
 
-@Module({ controllers: [FoundationController, AdminController] })
+@Module({
+  controllers: [FoundationController, AdminController, CashierController],
+})
 class FoundationModule {}
 
 async function bootstrap() {
