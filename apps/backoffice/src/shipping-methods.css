@@ -128,3 +128,19 @@
   display: inline-flex;
   align-items: center;
 }
+
+.orders-shell .pattern-dropzone {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 7rem;
+  padding: 1rem;
+  border: 1px dashed #81797c;
+  background: #fbf8f9;
+  text-align: center;
+}
+
+.orders-shell .pattern-dropzone:is(:hover, [data-dragging='true']) {
+  border-color: #cd0029;
+  background: #fff0f4;
+}

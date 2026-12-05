@@ -3,6 +3,8 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
+  NotFoundException,
   ForbiddenException,
   Get,
   Headers,
@@ -134,6 +136,52 @@ export function createCatalogController(
             throw new ConflictException('Ese valor ya existe en Catálogo.');
           throw error;
         });
+    }
+
+    @Patch('sizes/:id')
+    async sizeOrder(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Param('id') id: string,
+      @Body('position') value: unknown,
+    ) {
+      const { db } = await access(cookie, origin ?? '');
+      const position = integer(value, 0, 10000);
+      const result = await db.catalogAttribute.updateMany({
+        where: { id, kind: 'size' },
+        data: { position },
+      });
+      if (!result.count)
+        throw new NotFoundException('El talle ya no está disponible.');
+      return { updated: true };
+    }
+
+    @Delete('sizes/:id')
+    async deleteSize(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Param('id') id: string,
+    ) {
+      const { db } = await access(cookie, origin ?? '');
+      return db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(98342)`;
+        if (
+          await tx.catalogVariant.findFirst({
+            where: { sizeId: id },
+            select: { id: true },
+          })
+        ) {
+          throw new ConflictException(
+            'Este talle está asociado a un producto y no se puede eliminar.',
+          );
+        }
+        const result = await tx.catalogAttribute.deleteMany({
+          where: { id, kind: 'size' },
+        });
+        if (!result.count)
+          throw new NotFoundException('El talle ya no está disponible.');
+        return { deleted: true };
+      });
     }
 
     @Patch('colors/:id')

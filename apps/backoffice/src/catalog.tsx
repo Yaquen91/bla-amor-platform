@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import './shipping-methods.css';
 
 import { ColorChip } from './color-chip';
+import { PatternUpload } from './pattern-upload';
 
 type Kind = 'size' | 'color' | 'pattern';
 
@@ -174,6 +175,29 @@ export function CatalogPage({ section }: { section: string }) {
   }
 
   const [editingColor, setEditingColor] = useState<Attribute>();
+  const [editingSize, setEditingSize] = useState<Attribute>();
+  const [removingSize, setRemovingSize] = useState<Attribute>();
+  const [patternFile, setPatternFile] = useState<File | null>(null);
+
+  function changeSize(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingSize) return;
+    const position = Number(new FormData(event.currentTarget).get('position'));
+    void run(async () => {
+      await request('/sizes/' + editingSize.id, 'PATCH', { position });
+      setData(await request<Catalog>());
+      setEditingSize(undefined);
+    }, 'Orden actualizado.');
+  }
+
+  function deleteSize() {
+    if (!removingSize) return;
+    void run(async () => {
+      await request('/sizes/' + removingSize.id, 'DELETE');
+      setData(await request<Catalog>());
+      setRemovingSize(undefined);
+    }, 'Talle eliminado.');
+  }
   const [attributeVersion, setAttributeVersion] = useState(0);
 
   function editTone(event: FormEvent<HTMLFormElement>) {
@@ -192,15 +216,20 @@ export function CatalogPage({ section }: { section: string }) {
     const form = event.currentTarget;
     const fields = new FormData(form);
     void run(async () => {
-      const file = fields.get('image');
+      if (kind === 'pattern' && !patternFile)
+        throw new Error('Elegí una miniatura para el estampado.');
       await request('/attributes', 'POST', {
         kind,
         name: fields.get('name'),
         hex: fields.get('hex'),
         position: Number(fields.get('position') ?? 0),
-        image: file instanceof File && file.size ? await imageData(file) : null,
+        image:
+          kind === 'pattern' && patternFile
+            ? await imageData(patternFile)
+            : null,
       });
       form.reset();
+      setPatternFile(null);
       setAttributeVersion((current) => current + 1);
       setData(await request<Catalog>());
     }, 'Valor agregado al catálogo.');
@@ -291,15 +320,11 @@ export function CatalogPage({ section }: { section: string }) {
                   </label>
                 )}
                 {kind === 'pattern' && (
-                  <label>
-                    Miniatura (hasta 70 KB){' '}
-                    <input
-                      name="image"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      required
-                    />
-                  </label>
+                  <PatternUpload
+                    key={attributeVersion}
+                    file={patternFile}
+                    onChange={setPatternFile}
+                  />
                 )}
               </div>
               <div className="shipping-form-actions">
@@ -312,6 +337,50 @@ export function CatalogPage({ section }: { section: string }) {
             aria-labelledby="catalog-list-heading"
           >
             <h2 id="catalog-list-heading">{section}</h2>
+            {editingSize && (
+              <form onSubmit={changeSize} key={editingSize.id}>
+                <fieldset disabled={busy}>
+                  <legend>Cambiar orden de {editingSize.name}</legend>
+                  <label>
+                    Nuevo orden{' '}
+                    <input
+                      name="position"
+                      type="number"
+                      min={0}
+                      max={10000}
+                      defaultValue={editingSize.position}
+                      required
+                    />
+                  </label>
+                  <div className="shipping-form-actions">
+                    <button
+                      type="button"
+                      onClick={() => setEditingSize(undefined)}
+                    >
+                      Cancelar
+                    </button>
+                    <button className="shipping-primary">Guardar orden</button>
+                  </div>
+                </fieldset>
+              </form>
+            )}
+            {removingSize && (
+              <div role="group" aria-label="Confirmar eliminación">
+                <p>¿Eliminar el talle {removingSize.name}?</p>
+                <div className="shipping-form-actions">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setRemovingSize(undefined)}
+                  >
+                    Cancelar
+                  </button>
+                  <button type="button" disabled={busy} onClick={deleteSize}>
+                    Confirmar eliminación
+                  </button>
+                </div>
+              </div>
+            )}
             {editingColor && (
               <form onSubmit={editTone} key={editingColor.id}>
                 <fieldset disabled={busy}>
@@ -353,7 +422,12 @@ export function CatalogPage({ section }: { section: string }) {
                       <th scope="col">
                         {kind === 'size' ? 'Talle' : 'Nombre'}
                       </th>
-                      {kind === 'size' && <th scope="col">Orden</th>}
+                      {kind === 'size' && (
+                        <>
+                          <th scope="col">Orden</th>
+                          <th scope="col">Acciones</th>
+                        </>
+                      )}
                       {kind === 'color' && (
                         <>
                           <th scope="col">Hexadecimal</th>
@@ -387,7 +461,33 @@ export function CatalogPage({ section }: { section: string }) {
                             value.name
                           )}
                         </th>
-                        {kind === 'size' && <td>{value.position}</td>}
+                        {kind === 'size' && (
+                          <>
+                            <td>{value.position}</td>
+                            <td>
+                              <div className="shipping-row-actions">
+                                <button
+                                  type="button"
+                                  aria-label={'Cambiar orden de ' + value.name}
+                                  disabled={busy || !!removingSize}
+                                  onClick={() => setEditingSize(value)}
+                                >
+                                  Cambiar orden
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={'Eliminar talle ' + value.name}
+                                  disabled={
+                                    busy || !!editingSize || !!removingSize
+                                  }
+                                  onClick={() => setRemovingSize(value)}
+                                >
+                                  Eliminar
+                                </button>
+                              </div>
+                            </td>
+                          </>
+                        )}
                         {kind === 'color' && (
                           <>
                             <td>{value.hex ?? 'Sin asignar'}</td>
