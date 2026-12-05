@@ -223,3 +223,45 @@
   width: 100%;
   aspect-ratio: 4 / 3;
 }
+
+.orders-table .product-list-table :is(th, td) {
+  padding-inline: 0.75rem;
+}
+
+.product-list-table :is(th, td) + :is(th, td) {
+  border-inline-start: 1px solid #e8e2e4;
+}
+
+.product-list-table thead th {
+  background: #f6eef1;
+  border-bottom: 1px solid #d9cdd1;
+}
+
+.product-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.orders-shell .product-row-actions .product-action {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: inherit;
+}
+
+.orders-shell .product-row-actions .product-action:hover:not(:disabled) {
+  background: #f6eef1;
+  border-color: #e8e2e4;
+}
+
+.orders-shell
+  .product-row-actions
+  .product-action[title='Eliminar']:hover:not(:disabled) {
+  color: #b40026;
+}

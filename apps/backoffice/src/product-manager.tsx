@@ -216,6 +216,35 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
   );
 }
 
+const productActionPaths = {
+  edit: 'm14 5 5 5M4 20l4-.9L20 7l-3-3L5 16z',
+  view: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  archive: 'M3 4h18v5H3z M5 9v11h14V9 M10 13h4',
+  delete: 'M3 6h18 M9 6V4h6v2 M6 6l1 14h10l1-14 M10 10v6 M14 10v6',
+};
+
+function ProductActionIcon({
+  name,
+}: {
+  name: keyof typeof productActionPaths;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={productActionPaths[name]} />
+    </svg>
+  );
+}
+
 const pageSize = 25;
 export function ProductManager({
   request,
@@ -399,7 +428,7 @@ export function ProductManager({
             aria-label="Listado de productos"
             tabIndex={0}
           >
-            <table>
+            <table className="product-list-table">
               <thead>
                 <tr>
                   {[
@@ -456,8 +485,11 @@ export function ProductManager({
                     <td>{row.web ? 'Visible' : 'Oculto'}</td>
                     <td>{row.pos ? 'Habilitado' : 'Oculto'}</td>
                     <td>
-                      <div className="shipping-row-actions">
+                      <div className="product-row-actions">
                         <button
+                          className="product-action"
+                          aria-label="Editar producto"
+                          title="Editar"
                           type="button"
                           disabled={busy || !!pending}
                           onClick={() =>
@@ -468,10 +500,13 @@ export function ProductManager({
                             )
                           }
                         >
-                          Editar
+                          <ProductActionIcon name="edit" />
                         </button>
                         {row.web && (
                           <a
+                            className="product-action"
+                            aria-label="Ver ficha del producto"
+                            title="Ver ficha"
                             href={
                               new URL(
                                 '/productos/' + row.id,
@@ -480,29 +515,35 @@ export function ProductManager({
                               ).href
                             }
                           >
-                            Ver ficha
+                            <ProductActionIcon name="view" />
                           </a>
                         )}
                         {!row.archived && (
                           <button
+                            className="product-action"
+                            aria-label="Archivar producto"
+                            title="Archivar"
                             type="button"
                             disabled={busy || !!pending}
                             onClick={() =>
                               setPending({ product: row, archive: true })
                             }
                           >
-                            Archivar
+                            <ProductActionIcon name="archive" />
                           </button>
                         )}
                         {!row.hasHistory && (
                           <button
+                            className="product-action"
+                            aria-label="Eliminar producto"
+                            title="Eliminar"
                             type="button"
                             disabled={busy || !!pending}
                             onClick={() =>
                               setPending({ product: row, archive: false })
                             }
                           >
-                            Eliminar
+                            <ProductActionIcon name="delete" />
                           </button>
                         )}
                       </div>
