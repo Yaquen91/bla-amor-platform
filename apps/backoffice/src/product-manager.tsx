@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Request = <T>(
   path?: string,
@@ -604,6 +604,11 @@ function ProductEditor({
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [dragged, setDragged] = useState<number>();
+  const [dropTarget, setDropTarget] = useState<number>();
+  const [uploadHover, setUploadHover] = useState(false);
+  const [preview, setPreview] = useState<{ src: string; label: string }>();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const previewDialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const [imageError, setImageError] = useState('');
   const opts = (kind: Attribute['kind']) =>
@@ -937,49 +942,124 @@ function ProductEditor({
         disabled={busy || uploading}
       >
         <legend>Imágenes</legend>
-        <label
-          className="gallery-upload"
-          onDragOver={(event) => event.preventDefault()}
+        <input
+          ref={fileInput}
+          type="file"
+          hidden
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          aria-label="Fotos del producto"
+          onChange={(event) => {
+            void upload(Array.from(event.currentTarget.files ?? []));
+            event.currentTarget.value = '';
+          }}
+        />
+        <button
+          type="button"
+          className="pattern-dropzone"
+          data-dragging={uploadHover}
+          onClick={() => fileInput.current?.click()}
+          onDragOver={(event) => {
+            if (!event.dataTransfer.types.includes('Files')) return;
+            event.preventDefault();
+            setUploadHover(true);
+          }}
+          onDragLeave={() => setUploadHover(false)}
           onDrop={(event) => {
             event.preventDefault();
+            setUploadHover(false);
             if (!busy) void upload(Array.from(event.dataTransfer.files));
           }}
         >
-          {uploading
-            ? 'Preparando imágenes…'
-            : 'Arrastrá las imágenes o elegí archivos'}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            onChange={(event) => {
-              void upload(Array.from(event.currentTarget.files ?? []));
-              event.currentTarget.value = '';
-            }}
-          />
-        </label>
+          <strong>
+            {uploading
+              ? 'Preparando imágenes…'
+              : 'Arrastrá las imágenes o elegí archivos'}
+          </strong>
+          <span>JPG, PNG o WebP · hasta 16 fotos</span>
+        </button>
+        {gallery.length > 1 && (
+          <p className="product-gallery-hint">
+            Arrastrá una foto para reordenarla. Con el teclado, enfocala y usá
+            Alt + flecha.
+          </p>
+        )}
         {imageError && <p role="alert">{imageError}</p>}
         <div className="product-gallery">
           {gallery.map((photo, index) => (
             <div
               className="product-photo"
+              data-cover={photo.cover}
+              data-drop-target={dropTarget === index && dragged !== index}
               key={index}
-              draggable
               onDragStart={(event) => {
                 setDragged(index);
+                event.dataTransfer.effectAllowed = 'move';
                 event.dataTransfer.setData('text/plain', String(index));
               }}
-              onDragEnd={() => setDragged(undefined)}
+              onDragEnd={() => {
+                setDragged(undefined);
+                setDropTarget(undefined);
+              }}
               onDragOver={(event) => {
-                if (dragged !== undefined) event.preventDefault();
+                if (dragged !== undefined) {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                  setDropTarget(index);
+                }
               }}
               onDrop={(event) => {
                 event.preventDefault();
                 if (dragged !== undefined) move(dragged, index);
                 setDragged(undefined);
+                setDropTarget(undefined);
               }}
             >
-              <img src={photo.src} alt={'Imagen ' + (index + 1)} />
+              <div className="product-preview-anchor">
+                <button
+                  type="button"
+                  className="product-preview-trigger"
+                  draggable
+                  aria-label={'Ampliar imagen ' + (index + 1)}
+                  onKeyDown={(event) => {
+                    if (
+                      !event.altKey ||
+                      ![
+                        'ArrowLeft',
+                        'ArrowRight',
+                        'ArrowUp',
+                        'ArrowDown',
+                      ].includes(event.key)
+                    )
+                      return;
+                    event.preventDefault();
+                    const backwards =
+                      event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+                    const target = index + (backwards ? -1 : 1);
+                    const buttons = event.currentTarget
+                      .closest('.product-gallery')
+                      ?.querySelectorAll<HTMLButtonElement>(
+                        '.product-preview-trigger',
+                      );
+                    if (buttons && target >= 0 && target < buttons.length) {
+                      move(index, target);
+                      buttons[target]?.focus();
+                    }
+                  }}
+                  onClick={() => {
+                    setPreview({
+                      src: photo.src,
+                      label: 'Imagen ' + (index + 1),
+                    });
+                    previewDialog.current?.showModal();
+                  }}
+                >
+                  <img src={photo.src} alt="" draggable={false} />
+                </button>
+                <div className="product-hover-preview" aria-hidden="true">
+                  <img src={photo.src} alt="" />
+                </div>
+              </div>
               <label>
                 Color{' '}
                 <select
@@ -1020,29 +1100,14 @@ function ProductEditor({
                   </select>
                 </label>
               )}
-              <button
-                type="button"
-                aria-pressed={photo.cover}
-                onClick={() => selectCover(index)}
-              >
-                {photo.cover ? 'Portada elegida' : 'Usar como portada'}
-              </button>
-              <div className="shipping-row-actions">
+              <div className="shipping-row-actions product-photo-actions">
                 <button
                   type="button"
-                  disabled={index === 0}
-                  aria-label={'Adelantar imagen ' + (index + 1)}
-                  onClick={() => move(index, index - 1)}
+                  className="product-cover-button"
+                  aria-pressed={photo.cover}
+                  onClick={() => selectCover(index)}
                 >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  disabled={index === gallery.length - 1}
-                  aria-label={'Atrasar imagen ' + (index + 1)}
-                  onClick={() => move(index, index + 1)}
-                >
-                  ↓
+                  {photo.cover ? 'Portada seleccionada' : 'Seleccionar portada'}
                 </button>
                 <button
                   type="button"
@@ -1059,6 +1124,20 @@ function ProductEditor({
           ))}
         </div>
       </fieldset>
+      <dialog
+        ref={previewDialog}
+        className="product-preview-dialog"
+        aria-label="Vista ampliada de la foto"
+        onClose={() => setPreview(undefined)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <button type="button" onClick={() => previewDialog.current?.close()}>
+          Cerrar foto
+        </button>
+        {preview && <img src={preview.src} alt={preview.label} />}
+      </dialog>
       <fieldset className="orders-table catalog-card" disabled={busy}>
         <legend>Publicación</legend>
         {product?.archived && <p>Producto archivado.</p>}
