@@ -5,6 +5,17 @@ type Request = <T>(
   method?: string,
   data?: unknown,
 ) => Promise<T>;
+type AssociatedProduct = { id: string; name: string; code: string };
+
+export class CatalogRequestError extends Error {
+  constructor(
+    message: string,
+    readonly products?: AssociatedProduct[],
+  ) {
+    super(message);
+  }
+}
+
 export type Category = { id: string; name: string; parentId: string | null };
 type Attribute = {
   id: string;
@@ -94,6 +105,8 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
   const [editing, setEditing] = useState<Category>();
   const [removing, setRemoving] = useState<Category>();
   const [message, setMessage] = useState('');
+  const [blocked, setBlocked] = useState<CatalogRequestError>();
+  const blockedDialog = useRef<HTMLDialogElement>(null);
 
   async function remove() {
     if (!removing) return;
@@ -109,7 +122,12 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
       setRemoving(undefined);
       setMessage('Categoría eliminada.');
     } catch (failure) {
-      setError(errorText(failure));
+      if (failure instanceof CatalogRequestError && failure.products?.length) {
+        setBlocked(failure);
+        blockedDialog.current?.showModal();
+      } else {
+        setError(errorText(failure));
+      }
     } finally {
       setBusy(false);
     }
@@ -194,6 +212,38 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
       </form>
       <section className="orders-table catalog-card">
         <h2>Categorías y subcategorías</h2>
+        <dialog
+          ref={blockedDialog}
+          className="category-blocked-dialog"
+          aria-labelledby="category-blocked-title"
+          onClose={() => setBlocked(undefined)}
+        >
+          <h2 id="category-blocked-title">
+            No se puede eliminar «{removing?.name}»
+          </h2>
+          <p>{blocked?.message}</p>
+          <p>
+            Abrí cada producto para reasignarlo o buscalo por nombre o código en
+            Todos los productos.
+          </p>
+          <ul>
+            {blocked?.products?.map((product) => (
+              <li key={product.code}>
+                <a href={'#editar-producto/' + product.id}>{product.name}</a>{' '}
+                <span>· {product.code}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="shipping-form-actions">
+            <button
+              type="button"
+              onClick={() => blockedDialog.current?.close()}
+            >
+              Cerrar
+            </button>
+            <a href="#productos">Ir a Todos los productos</a>
+          </div>
+        </dialog>
         {message && <p role="status">{message}</p>}
         {removing && (
           <div role="group" aria-label="Confirmar eliminación">
@@ -685,6 +735,42 @@ export function ProductManager({
         </>
       )}
     </section>
+  );
+}
+
+export function ProductEditPage({
+  request,
+  categories,
+  attributes,
+  id,
+}: Actions & { attributes: Attribute[]; id: string }) {
+  const [product, setProduct] = useState<Product>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let current = true;
+    void request<Product>('/products/' + encodeURIComponent(id))
+      .then((result) => {
+        if (current) setProduct(result);
+      })
+      .catch((failure: unknown) => {
+        if (current) setError(errorText(failure));
+      });
+    return () => {
+      current = false;
+    };
+  }, [id, request]);
+  if (error) return <p role="alert">{error}</p>;
+  if (!product) return <p role="status">Cargando producto…</p>;
+  return (
+    <ProductEditor
+      product={product}
+      request={request}
+      categories={categories}
+      attributes={attributes}
+      onDone={() => {
+        window.location.hash = 'productos';
+      }}
+    />
   );
 }
 

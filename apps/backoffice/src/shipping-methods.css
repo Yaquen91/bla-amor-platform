@@ -380,3 +380,25 @@
   background: #edf7ee;
   color: #245834;
 }
+
+.category-blocked-dialog {
+  box-sizing: border-box;
+  width: min(calc(100% - 2rem), 38rem);
+  max-height: 85vh;
+  padding: 1rem;
+  border: 1px solid #ddd4d7;
+  border-radius: 12px;
+}
+
+.category-blocked-dialog::backdrop {
+  background: #24192099;
+}
+
+.category-blocked-dialog ul {
+  overflow-wrap: anywhere;
+  padding-inline-start: 1.25rem;
+}
+
+.category-blocked-dialog li + li {
+  margin-block-start: 0.5rem;
+}

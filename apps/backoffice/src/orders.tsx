@@ -116,6 +116,8 @@ const navigationGroups = [
 
 function sectionFromHash() {
   const id = window.location.hash.slice(1);
+  if (/^editar-producto\/[a-zA-Z0-9-]+$/.test(id))
+    return 'Editar producto/' + id.split('/')[1];
   if (id === 'seguimiento-de-cobros') return 'Seguimiento de cobros';
   if (id === 'configuraciones') return 'Configuraciones';
   if (id === 'metodos-de-envio') return 'Métodos de envío';
@@ -346,7 +348,11 @@ export function Orders({
             {sidebarOpen ? 'Ocultar menú' : 'Mostrar menú'}
           </button>
           <div>
-            <h1>{section}</h1>
+            <h1>
+              {section.startsWith('Editar producto/')
+                ? 'Editar producto'
+                : section}
+            </h1>
             <p>Administración · Vista de prueba con datos ficticios</p>
           </div>
           <button type="button" disabled={busy} onClick={() => void signOut()}>

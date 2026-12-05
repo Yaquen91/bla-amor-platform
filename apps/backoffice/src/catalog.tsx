@@ -4,8 +4,10 @@ import './shipping-methods.css';
 import { ColorChip } from './color-chip';
 import { PatternUpload } from './pattern-upload';
 import {
+  CatalogRequestError,
   CategoryPanel,
   ProductManager,
+  ProductEditPage,
   type Category,
 } from './product-manager';
 
@@ -81,8 +83,12 @@ async function request<T>(
   if (!response.ok) {
     const result = (await response.json().catch(() => null)) as {
       message?: string;
+      products?: { id: string; name: string; code: string }[];
     } | null;
-    throw new Error(result?.message ?? 'No se pudo completar la operación.');
+    throw new CatalogRequestError(
+      result?.message ?? 'No se pudo completar la operación.',
+      result?.products,
+    );
   }
   return response.json() as Promise<T>;
 }
@@ -95,6 +101,9 @@ export function CatalogPage({ section }: { section: string }) {
   const [policy, setPolicy] = useState<Policy>();
   const [preview, setPreview] = useState<Preview>();
   const kind = sections[section];
+  const editingId = section.startsWith('Editar producto/')
+    ? section.slice('Editar producto/'.length)
+    : '';
 
   function fail(reason: unknown) {
     setError(
@@ -201,6 +210,7 @@ export function CatalogPage({ section }: { section: string }) {
     <section
       className={
         (kind ||
+          !!editingId ||
           section === 'Categorías' ||
           section === 'Nuevo producto' ||
           section === 'Todos los productos') &&
@@ -438,6 +448,14 @@ export function CatalogPage({ section }: { section: string }) {
             )}
           </section>
         </>
+      ) : editingId ? (
+        <ProductEditPage
+          key={editingId}
+          request={request}
+          categories={data.categories}
+          attributes={data.attributes}
+          id={editingId}
+        />
       ) : section === 'Categorías' ? (
         <CategoryPanel request={request} categories={data.categories} />
       ) : section === 'Nuevo producto' || section === 'Todos los productos' ? (

@@ -369,13 +369,28 @@ export function createCatalogController(
       const { db } = await access(cookie, origin ?? '');
       return db.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(98342)`;
-        if (await tx.catalogCategory.count({ where: { parentId: id } }))
+        const children = await tx.catalogCategory.findMany({
+          where: { parentId: id },
+          select: { id: true },
+        });
+        const products = await tx.catalogProduct.findMany({
+          where: {
+            classificationId: {
+              in: [id, ...children.map((child) => child.id)],
+            },
+          },
+          select: { id: true, name: true, code: true },
+          orderBy: [{ name: 'asc' }, { code: 'asc' }],
+        });
+        if (products.length) {
+          const message = children.length
+            ? 'Hay productos asignados a esta categoría o a sus subcategorías. Reasignalos y mové o eliminá las subcategorías antes de volver a intentar.'
+            : 'Hay productos asignados a esta categoría. Reasignalos antes de volver a intentar.';
+          throw new ConflictException({ message, products });
+        }
+        if (children.length)
           throw new ConflictException(
             'Mové o eliminá las subcategorías antes de eliminar esta categoría.',
-          );
-        if (await tx.catalogProduct.count({ where: { classificationId: id } }))
-          throw new ConflictException(
-            'Reasigná los productos de esta categoría antes de eliminarla.',
           );
         const result = await tx.catalogCategory.deleteMany({ where: { id } });
         if (!result.count)
