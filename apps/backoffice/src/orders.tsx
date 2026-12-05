@@ -5,15 +5,36 @@ type Payment = 'Transferencia' | 'Pago en local';
 
 interface Order {
   id: number;
+  createdAt: string;
+  shipping: 'Envío por moto' | 'El cliente retira en el local';
   payment: Payment;
   units: number;
   history: { at: string; actor: string; reason: string; change: string }[];
 }
 
 const initialOrders: Order[] = [
-  { id: 1044, payment: 'Transferencia', units: 8, history: [] },
-  { id: 1042, payment: 'Transferencia', units: 10, history: [] },
+  {
+    id: 1044,
+    createdAt: '2026-12-04T19:33:00Z',
+    shipping: 'Envío por moto',
+    payment: 'Transferencia',
+    units: 8,
+    history: [],
+  },
+  {
+    id: 1042,
+    createdAt: '2026-12-04T19:29:00Z',
+    shipping: 'El cliente retira en el local',
+    payment: 'Transferencia',
+    units: 10,
+    history: [],
+  },
 ];
+const orderDate = new Intl.DateTimeFormat('es-AR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Argentina/Buenos_Aires',
+});
 const unitPrice = 12000;
 const money = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -98,28 +119,43 @@ export function Orders({
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Pedido</th>
-                <th scope="col">Forma de pago</th>
-                <th scope="col">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((order) => (
-                <tr key={order.id}>
-                  <th scope="row">
-                    <button type="button" onClick={() => setSelected(order)}>
-                      #{order.id}
-                    </button>
-                  </th>
-                  <td>{order.payment}</td>
-                  <td>{money.format(order.units * unitPrice)}</td>
+          <div
+            className="orders-table-scroll"
+            role="region"
+            aria-label="Listado de pedidos"
+            tabIndex={0}
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Pedido</th>
+                  <th scope="col">Fecha y hora</th>
+                  <th scope="col">Método de pago</th>
+                  <th scope="col">Método de envío</th>
+                  <th scope="col">Total</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {visible.map((order) => (
+                  <tr key={order.id}>
+                    <th scope="row">
+                      <button type="button" onClick={() => setSelected(order)}>
+                        #{order.id}
+                      </button>
+                    </th>
+                    <td>
+                      <time dateTime={order.createdAt}>
+                        {orderDate.format(new Date(order.createdAt))}
+                      </time>
+                    </td>
+                    <td>{order.payment}</td>
+                    <td>{order.shipping}</td>
+                    <td>{money.format(order.units * unitPrice)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {visible.length === 0 && <p>No hay pedidos que coincidan.</p>}
         </div>
       </section>

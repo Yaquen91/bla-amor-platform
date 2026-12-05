@@ -201,3 +201,13 @@ body:has(.orders-shell) {
     padding: 10px;
   }
 }
+
+.orders-table-scroll {
+  overflow-x: auto;
+}
+.orders-table-scroll table {
+  min-width: 37rem;
+}
+.orders-table-scroll time {
+  white-space: nowrap;
+}
