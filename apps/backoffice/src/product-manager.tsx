@@ -244,8 +244,11 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
                         ?.name ?? '—'}
                     </td>
                     <td>
-                      <div className="shipping-row-actions">
+                      <div className="product-row-actions">
                         <button
+                          className="product-action"
+                          title="Editar"
+                          aria-label={'Editar ' + row.name}
                           type="button"
                           disabled={busy || !!removing}
                           onClick={() => {
@@ -253,11 +256,13 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
                             setError('');
                           }}
                         >
-                          Editar
+                          <ProductActionIcon name="edit" />
                         </button>
                         <button
                           type="button"
                           disabled={busy || !!removing}
+                          className="product-action"
+                          title="Eliminar"
                           aria-label={'Eliminar ' + row.name}
                           onClick={() => {
                             setRemoving(row);
@@ -265,7 +270,7 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
                             setMessage('');
                           }}
                         >
-                          Eliminar
+                          <ProductActionIcon name="delete" />
                         </button>
                       </div>
                     </td>
@@ -283,6 +288,8 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
 }
 
 const productActionPaths = {
+  enabled: 'm5 12 4 4L19 6',
+  disabled: 'm7 7 10 10M17 7 7 17',
   edit: 'm14 5 5 5M4 20l4-.9L20 7l-3-3L5 16z',
   view: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   archive: 'M3 4h18v5H3z M5 9v11h14V9 M10 13h4',
@@ -308,6 +315,34 @@ function ProductActionIcon({
     >
       <path d={productActionPaths[name]} />
     </svg>
+  );
+}
+
+function ChannelStatus({
+  enabled,
+  channel,
+}: {
+  enabled: boolean;
+  channel: 'Web' | 'POS';
+}) {
+  const label =
+    channel === 'Web'
+      ? enabled
+        ? 'Visible en web'
+        : 'Oculto en web'
+      : enabled
+        ? 'Habilitado en POS'
+        : 'Deshabilitado en POS';
+  return (
+    <span
+      className="product-channel-status"
+      data-enabled={enabled}
+      role="img"
+      aria-label={label}
+      title={label}
+    >
+      <ProductActionIcon name={enabled ? 'enabled' : 'disabled'} />
+    </span>
   );
 }
 
@@ -548,8 +583,12 @@ export function ProductManager({
                     </td>
                     <td>{row.variants}</td>
                     <td>{row.available}</td>
-                    <td>{row.web ? 'Visible' : 'Oculto'}</td>
-                    <td>{row.pos ? 'Habilitado' : 'Oculto'}</td>
+                    <td>
+                      <ChannelStatus channel="Web" enabled={row.web} />
+                    </td>
+                    <td>
+                      <ChannelStatus channel="POS" enabled={row.pos} />
+                    </td>
                     <td>
                       <div className="product-row-actions">
                         <button

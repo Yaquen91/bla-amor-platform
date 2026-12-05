@@ -365,3 +365,18 @@
 .product-photo-color:is(:hover, :focus-within) .product-color-tooltip {
   opacity: 1;
 }
+
+.product-channel-status {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: #f2eff0;
+  color: #62595b;
+}
+
+.product-channel-status[data-enabled='true'] {
+  background: #edf7ee;
+  color: #245834;
+}
