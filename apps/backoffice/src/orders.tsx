@@ -93,7 +93,7 @@ const navigationGroups = [
     ],
   },
   {
-    title: 'Datos del catálogo',
+    title: 'Catálogo',
     links: [
       { id: 'talles', label: 'Todos los talles' },
       { id: 'estampados', label: 'Todos los estampados' },
