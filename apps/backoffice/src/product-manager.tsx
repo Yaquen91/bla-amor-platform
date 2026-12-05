@@ -175,7 +175,7 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
             role="region"
             aria-label="Listado de categorías"
           >
-            <table>
+            <table className="backoffice-table">
               <thead>
                 <tr>
                   <th scope="col">Nombre</th>
@@ -428,7 +428,7 @@ export function ProductManager({
             aria-label="Listado de productos"
             tabIndex={0}
           >
-            <table className="product-list-table">
+            <table className="backoffice-table">
               <thead>
                 <tr>
                   {[

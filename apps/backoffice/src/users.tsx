@@ -35,7 +35,7 @@ export function Customers() {
         aria-label="Listado de clientes"
         tabIndex={0}
       >
-        <table>
+        <table className="backoffice-table">
           <thead>
             <tr>
               {[
@@ -341,7 +341,7 @@ export function Staff() {
             aria-label="Listado de perfiles internos"
             tabIndex={0}
           >
-            <table>
+            <table className="backoffice-table">
               <thead>
                 <tr>
                   {[

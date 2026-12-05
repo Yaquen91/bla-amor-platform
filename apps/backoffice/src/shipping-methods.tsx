@@ -168,7 +168,7 @@ export function ShippingMethods({
         aria-label="Tabla de métodos de envío"
         tabIndex={0}
       >
-        <table>
+        <table className="backoffice-table">
           <thead>
             <tr>
               {[

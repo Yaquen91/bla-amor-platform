@@ -315,7 +315,7 @@ export function Orders({
               aria-label="Listado de pedidos"
               tabIndex={0}
             >
-              <table>
+              <table className="backoffice-table">
                 <thead>
                   <tr>
                     <th scope="col">Impresión</th>

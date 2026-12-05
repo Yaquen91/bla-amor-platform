@@ -298,3 +298,16 @@ body:has(.orders-shell) {
     margin-top: 10px;
   }
 }
+
+.orders-table .backoffice-table :is(th, td) {
+  padding-inline: 0.75rem;
+}
+
+.backoffice-table :is(th, td) + :is(th, td) {
+  border-inline-start: 1px solid #e8e2e4;
+}
+
+.backoffice-table thead th {
+  background: #f6eef1;
+  border-bottom: 1px solid #d9cdd1;
+}

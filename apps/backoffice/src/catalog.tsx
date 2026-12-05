@@ -348,7 +348,7 @@ export function CatalogPage({ section }: { section: string }) {
                 aria-labelledby="catalog-list-heading"
                 tabIndex={0}
               >
-                <table className="catalog-attributes-table">
+                <table className="backoffice-table catalog-attributes-table">
                   <thead>
                     <tr>
                       {kind === 'pattern' && <th scope="col">Miniatura</th>}
