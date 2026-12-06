@@ -20,7 +20,7 @@ export function Customers() {
       .includes(query.trim().toLocaleLowerCase('es-AR')),
   );
   return (
-    <div className="orders-table users-section">
+    <div className="orders-table users-section backoffice-block">
       <label>
         Buscar clientes{' '}
         <input
@@ -192,83 +192,99 @@ export function Staff() {
   );
 
   return (
-    <div className="orders-table users-section" aria-busy={busy}>
+    <div
+      className="orders-table users-section backoffice-block"
+      aria-busy={busy}
+    >
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {editing ? (
-        <form className="staff-form" onSubmit={save}>
+        <form className="staff-form backoffice-stack" onSubmit={save}>
           <h2>{profile ? 'Editar perfil interno' : 'Nuevo perfil interno'}</h2>
-          <fieldset className="staff-fields" disabled={busy}>
-            <label>
-              Nombre{' '}
-              <input
-                name="firstName"
-                defaultValue={profile?.firstName ?? profile?.name}
-                required
-                maxLength={80}
-              />
-            </label>
-            <label>
-              Apellido{' '}
-              <input
-                name="lastName"
-                defaultValue={profile?.lastName ?? ''}
-                required
-                maxLength={80}
-              />
-            </label>
-            <label>
-              Correo electrónico{' '}
-              <input
-                name="email"
-                type="email"
-                defaultValue={profile?.email}
-                placeholder="persona@example.test"
-                required
-                maxLength={160}
-              />
-            </label>
-            <label>
-              Rol{' '}
-              <select name="role" defaultValue={profile?.role ?? ''} required>
-                <option value="" disabled>
-                  Seleccioná un rol
-                </option>
-                {Object.entries(roles).map(([value, label]) => (
-                  <option
-                    key={value}
-                    value={value}
-                    disabled={
-                      profile?.id === actorId && value !== 'administrator'
-                    }
-                  >
-                    {label}
+          <fieldset className="backoffice-block" disabled={busy}>
+            <legend>Datos personales</legend>
+            <div className="shipping-fields">
+              <label>
+                Nombre{' '}
+                <input
+                  name="firstName"
+                  defaultValue={profile?.firstName ?? profile?.name}
+                  required
+                  maxLength={80}
+                />
+              </label>
+              <label>
+                Apellido{' '}
+                <input
+                  name="lastName"
+                  defaultValue={profile?.lastName ?? ''}
+                  required
+                  maxLength={80}
+                />
+              </label>
+            </div>
+          </fieldset>
+          <fieldset className="backoffice-block" disabled={busy}>
+            <legend>Acceso</legend>
+            <div className="shipping-fields">
+              <label>
+                Correo electrónico{' '}
+                <input
+                  name="email"
+                  type="email"
+                  defaultValue={profile?.email}
+                  placeholder="persona@example.test"
+                  required
+                  maxLength={160}
+                />
+              </label>
+              <label>
+                {profile ? 'Nueva contraseña (opcional)' : 'Contraseña'}{' '}
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={128}
+                  required={!profile}
+                />
+              </label>
+              <label>
+                Repetir contraseña{' '}
+                <input
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={128}
+                  required={!profile}
+                />
+              </label>
+            </div>
+          </fieldset>
+          <fieldset className="backoffice-block" disabled={busy}>
+            <legend>Rol</legend>
+            <div className="shipping-fields">
+              <label>
+                Rol{' '}
+                <select name="role" defaultValue={profile?.role ?? ''} required>
+                  <option value="" disabled>
+                    Seleccioná un rol
                   </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {profile ? 'Nueva contraseña (opcional)' : 'Contraseña'}{' '}
-              <input
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                minLength={12}
-                maxLength={128}
-                required={!profile}
-              />
-            </label>
-            <label>
-              Repetir contraseña{' '}
-              <input
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                minLength={12}
-                maxLength={128}
-                required={!profile}
-              />
-            </label>
+                  {Object.entries(roles).map(([value, label]) => (
+                    <option
+                      key={value}
+                      value={value}
+                      disabled={
+                        profile?.id === actorId && value !== 'administrator'
+                      }
+                    >
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </fieldset>
           <div className="staff-actions">
             <button

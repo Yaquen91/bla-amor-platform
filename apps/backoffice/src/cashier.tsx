@@ -161,7 +161,7 @@ export function Cashier({
           </a>
         </nav>
       </aside>
-      <section className="orders-content shipping-methods">
+      <section className="orders-content shipping-methods backoffice-stack">
         <header className="orders-header">
           <div>
             <h1>Caja</h1>
@@ -171,7 +171,7 @@ export function Cashier({
             Cerrar sesión
           </button>
         </header>
-        <section className="orders-table">
+        <section className="orders-table backoffice-block">
           <h2>Turno de caja</h2>
           {initialCash === null ? (
             <form onSubmit={(event) => registerCash(event, false)}>
@@ -234,7 +234,7 @@ export function Cashier({
             </>
           )}
         </section>
-        <section className="orders-table">
+        <section className="orders-table backoffice-block">
           <h2>Pedidos para cobrar</h2>
           <label>
             Buscar por número
@@ -270,14 +270,20 @@ export function Cashier({
               ))}
           </ul>
           {order && (
-            <div key={order.id}>
+            <section key={order.id} className="backoffice-block cash-order">
               <h3>
                 Pedido #{order.id} · {order.channel}
               </h3>
-              <p>
-                Total: {money(order.total)} · Saldo pendiente:{' '}
-                {money(order.total - paid(order))}
-              </p>
+              <dl className="backoffice-metrics">
+                <div>
+                  <dt>Total</dt>
+                  <dd>{money(order.total)}</dd>
+                </div>
+                <div>
+                  <dt>Saldo pendiente</dt>
+                  <dd>{money(order.total - paid(order))}</dd>
+                </div>
+              </dl>
               {!order.controlled && (
                 <p>Control debe verificar este pedido antes de cobrarlo.</p>
               )}
@@ -334,7 +340,8 @@ export function Cashier({
                 ))}
               </ul>
               {active && order.controlled && paid(order) < order.total && (
-                <form onSubmit={addPayment}>
+                <form className="backoffice-block" onSubmit={addPayment}>
+                  <h4>Registrar pago</h4>
                   <div className="shipping-fields">
                     <label>
                       Método de pago
@@ -373,7 +380,7 @@ export function Cashier({
                     Registrar retiro
                   </button>
                 )}
-            </div>
+            </section>
           )}
         </section>
         {error && <p role="alert">{error}</p>}

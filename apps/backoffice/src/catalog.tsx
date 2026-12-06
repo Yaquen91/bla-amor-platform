@@ -216,7 +216,7 @@ export function CatalogPage({ section }: { section: string }) {
           section === 'Todos los productos') &&
         data
           ? 'catalog-sections shipping-methods'
-          : 'orders-table shipping-methods'
+          : 'orders-table shipping-methods backoffice-block'
       }
       aria-busy={busy}
     >
@@ -226,7 +226,10 @@ export function CatalogPage({ section }: { section: string }) {
         busy && <p>Cargando catálogo…</p>
       ) : kind ? (
         <>
-          <form className="orders-table catalog-card" onSubmit={addAttribute}>
+          <form
+            className="orders-table catalog-card backoffice-block"
+            onSubmit={addAttribute}
+          >
             <h2>Agregar {kinds[kind].toLocaleLowerCase('es-AR')}</h2>
             <fieldset disabled={busy}>
               <div
@@ -266,7 +269,7 @@ export function CatalogPage({ section }: { section: string }) {
             </fieldset>
           </form>
           <section
-            className="orders-table catalog-card"
+            className="orders-table catalog-card backoffice-block"
             aria-labelledby="catalog-list-heading"
           >
             <h2 id="catalog-list-heading">{section}</h2>

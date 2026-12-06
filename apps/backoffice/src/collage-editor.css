@@ -38,18 +38,6 @@
   min-width: 0;
 }
 
-.collage-control-block {
-  min-width: 0;
-  padding: clamp(0.75rem, 2vw, 1rem);
-  border: 1px solid #e6dce0;
-  border-radius: 10px;
-  background: #fcf9fa;
-}
-
-.collage-control-block h3 {
-  margin: 0 0 0.75rem;
-}
-
 .collage-control-block .collage-layouts {
   padding: 0;
   border: 0;

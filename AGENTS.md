@@ -10,3 +10,7 @@ Implementá solo la etapa aprobada. Antes de cambiar reglas comerciales, permiso
 - Conservá identidad Bla+Amor y validá cada interfaz según sus tareas de compra, caja o administración.
 - Mantené migraciones y contratos revisables. Ejecutá pruebas pertinentes y documentá límites o resultados pendientes.
 - Cualquier acceso a producción, integración con datos reales o despliegue requiere autorización explícita.
+
+## Base visual del backoffice
+
+Aplicá la opción A descrita en [la guía visual del backoffice](docs/guia-visual-backoffice.md). Reutilizá los estilos compartidos de bloques, campos, acciones y tablas. Verificá los cambios en escritorio y móvil.

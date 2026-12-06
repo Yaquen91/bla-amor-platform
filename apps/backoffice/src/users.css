@@ -1,20 +1,6 @@
 .users-section .orders-header {
   flex-wrap: wrap;
 }
-.staff-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-  gap: 16px;
-}
-.staff-fields select {
-  min-height: 44px;
-  border: 1px solid #81797c;
-  border-radius: 7px;
-  padding: 8px;
-  color: inherit;
-  background: #fff;
-  font: inherit;
-}
 .staff-actions {
   display: flex;
   flex-wrap: wrap;

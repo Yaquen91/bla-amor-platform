@@ -49,7 +49,10 @@ export function Operations({
     (id + ' ' + product).toLocaleLowerCase('es-AR').includes(search),
   );
   return (
-    <section className="orders-content shipping-methods">
+    <section
+      className="orders-shell orders-content shipping-methods backoffice-stack"
+      data-sidebar-open="false"
+    >
       <header>
         <p className="login-brand">
           -Bla <span>+</span>Amor
@@ -61,56 +64,63 @@ export function Operations({
         </button>
       </header>
       <p>Vista de prueba con datos ficticios.</p>
-      <h2>
-        {role === 'pos'
-          ? 'Selección de prendas'
-          : role === 'control'
-            ? 'Prendas para verificar · Ticket de prueba #452'
-            : 'Consulta de existencias por variante'}
-      </h2>
-      {role !== 'control' && (
-        <label>
-          Buscar por producto o código{' '}
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-      )}
-      {visible.length === 0 && <p>No se encontraron variantes.</p>}
-      <div className="orders-table">
-        <table>
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th>Código de prueba</th>
-              <th>Talle</th>
-              <th>Estampado</th>
-              <th>Color</th>
-              <th>
-                {role === 'stock' ? 'Existencias de muestra' : 'Unidades'}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map(
-              ({ id, product, size, color, hex, print, quantity }) => (
-                <tr key={id}>
-                  <td>{product}</td>
-                  <td>{id}</td>
-                  <td>{size}</td>
-                  <td>{print ?? '—'}</td>
-                  <td>
-                    <ColorChip name={color} hex={hex} />
-                  </td>
-                  <td>{quantity}</td>
-                </tr>
-              ),
-            )}
-          </tbody>
-        </table>
-      </div>
+      <section className="orders-table backoffice-block">
+        <h2>
+          {role === 'pos'
+            ? 'Selección de prendas'
+            : role === 'control'
+              ? 'Prendas para verificar · Ticket de prueba #452'
+              : 'Consulta de existencias por variante'}
+        </h2>
+        {role !== 'control' && (
+          <label>
+            Buscar por producto o código{' '}
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+        )}
+        {visible.length === 0 && <p>No se encontraron variantes.</p>}
+        <div
+          className="orders-table-scroll"
+          role="region"
+          aria-label="Variantes del catálogo"
+          tabIndex={0}
+        >
+          <table className="backoffice-table">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Código de prueba</th>
+                <th>Talle</th>
+                <th>Estampado</th>
+                <th>Color</th>
+                <th>
+                  {role === 'stock' ? 'Existencias de muestra' : 'Unidades'}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map(
+                ({ id, product, size, color, hex, print, quantity }) => (
+                  <tr key={id}>
+                    <td>{product}</td>
+                    <td>{id}</td>
+                    <td>{size}</td>
+                    <td>{print ?? '—'}</td>
+                    <td>
+                      <ColorChip name={color} hex={hex} />
+                    </td>
+                    <td>{quantity}</td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </section>
   );
 }

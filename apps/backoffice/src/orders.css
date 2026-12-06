@@ -350,3 +350,90 @@ body:has(.orders-shell) {
   background: #f6eef1;
   border-bottom: 1px solid #d9cdd1;
 }
+
+/* Base visual del backoffice · opción A */
+.orders-shell,
+.order-editor {
+  --backoffice-block-bg: #fcf9fa;
+  --backoffice-block-border: #e6dce0;
+  --backoffice-block-radius: 10px;
+  --backoffice-block-gap: 1rem;
+  --backoffice-accent: #cd0029;
+}
+
+.backoffice-stack {
+  display: grid;
+  align-content: start;
+  gap: var(--backoffice-block-gap, 1rem);
+  min-width: 0;
+}
+
+.orders-shell .backoffice-block,
+.orders-shell fieldset.orders-table.backoffice-block,
+.order-editor .backoffice-block {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: clamp(0.75rem, 2vw, 1rem);
+  border: 1px solid var(--backoffice-block-border);
+  border-radius: var(--backoffice-block-radius);
+  background: var(--backoffice-block-bg);
+}
+
+.backoffice-block > :is(h2, h3, h4) {
+  margin: 0 0 0.75rem;
+}
+
+.backoffice-block > legend,
+.backoffice-subsection > legend {
+  font-weight: 700;
+}
+
+.backoffice-block .backoffice-subsection {
+  padding: 0;
+  border: 0;
+  margin: 0.75rem 0 0;
+  min-width: 0;
+}
+
+.backoffice-checks > label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: none;
+}
+
+.backoffice-checks > label + label {
+  margin-block-start: 0.5rem;
+}
+
+.backoffice-context,
+.backoffice-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+.backoffice-metrics dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.cash-order {
+  margin-block-start: 0.75rem;
+}
+
+.backoffice-stack > :is(h2, p) {
+  margin-block: 0;
+}
+
+.orders-shell.orders-content {
+  box-sizing: border-box;
+}
+
+.orders-shell :is(.shipping-primary, .staff-primary),
+.order-editor .order-primary {
+  color: white;
+  border-color: var(--backoffice-accent);
+  background: var(--backoffice-accent);
+}

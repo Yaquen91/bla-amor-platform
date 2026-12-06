@@ -168,7 +168,7 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
     <div className="catalog-sections">
       <form
         key={editing?.id ?? 'new'}
-        className="orders-table catalog-card"
+        className="orders-table catalog-card backoffice-block"
         onSubmit={save}
       >
         <h2>
@@ -212,7 +212,7 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
           </div>
         </fieldset>
       </form>
-      <section className="orders-table catalog-card">
+      <section className="orders-table catalog-card backoffice-block">
         <h2>Categorías y subcategorías</h2>
         <dialog
           ref={blockedDialog}
@@ -477,7 +477,7 @@ export function ProductManager({
     );
 
   return (
-    <section className="orders-table catalog-card">
+    <section className="orders-table catalog-card backoffice-block">
       <a href="#nuevo-producto">Nuevo producto</a>
       <div className="shipping-fields product-filters">
         <label>
@@ -947,7 +947,10 @@ function ProductEditor({
         className="catalog-sections product-editor"
         onSubmit={(event) => void save(event)}
       >
-        <fieldset className="orders-table catalog-card" disabled={busy}>
+        <fieldset
+          className="orders-table catalog-card backoffice-block"
+          disabled={busy}
+        >
           <legend>{product ? 'Editar producto' : 'Datos del producto'}</legend>
           <div className="shipping-fields">
             <label>
@@ -974,7 +977,10 @@ function ProductEditor({
             />
           </label>
         </fieldset>
-        <fieldset className="orders-table catalog-card" disabled={busy}>
+        <fieldset
+          className="orders-table catalog-card backoffice-block"
+          disabled={busy}
+        >
           <legend>Clasificación</legend>
           <label>
             Categoría o subcategoría{' '}
@@ -990,7 +996,10 @@ function ProductEditor({
             <p>Clasificación anterior: {product.category}</p>
           )}
         </fieldset>
-        <fieldset className="orders-table catalog-card" disabled={busy}>
+        <fieldset
+          className="orders-table catalog-card backoffice-block"
+          disabled={busy}
+        >
           <legend>Precios</legend>
           <div className="shipping-fields">
             <label>
@@ -1020,7 +1029,10 @@ function ProductEditor({
             </label>
           </div>
         </fieldset>
-        <fieldset className="orders-table catalog-card" disabled={busy}>
+        <fieldset
+          className="orders-table catalog-card backoffice-block"
+          disabled={busy}
+        >
           <legend>Variantes y stock</legend>
           <label className="product-checkbox">
             <input
@@ -1143,7 +1155,7 @@ function ProductEditor({
           ))}
         </fieldset>
         <fieldset
-          className="orders-table catalog-card"
+          className="orders-table catalog-card backoffice-block"
           disabled={busy || uploading}
         >
           <legend>Imágenes</legend>
@@ -1363,7 +1375,10 @@ function ProductEditor({
           </button>
           {preview && <img src={preview.src} alt={preview.label} />}
         </dialog>
-        <fieldset className="orders-table catalog-card" disabled={busy}>
+        <fieldset
+          className="orders-table catalog-card backoffice-block"
+          disabled={busy}
+        >
           <legend>Publicación</legend>
           {product?.archived && <p>Producto archivado.</p>}
           <div className="shipping-row-actions">

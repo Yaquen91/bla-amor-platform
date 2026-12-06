@@ -72,39 +72,48 @@ export function SiteSettings({
   }
 
   return (
-    <div className="orders-table shipping-methods">
-      <form onSubmit={save}>
-        <div className="shipping-fields">
-          <label>
-            Monto mínimo de seguro (ARS)
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={draft.insurance}
-              disabled={confirming}
-              onChange={(event) =>
-                setDraft({ ...draft, insurance: event.target.value })
-              }
-            />
-          </label>
-          <label>
-            Costo de logística (ARS) · Preguntas frecuentes
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={draft.logistics}
-              disabled={confirming}
-              onChange={(event) =>
-                setDraft({ ...draft, logistics: event.target.value })
-              }
-            />
-          </label>
-        </div>
-        <fieldset className="shipping-groups" disabled={confirming}>
+    <div className="backoffice-stack shipping-methods">
+      <form className="backoffice-stack" onSubmit={save}>
+        <section
+          className="orders-table backoffice-block"
+          aria-labelledby="settings-rates"
+        >
+          <h2 id="settings-rates">Seguro y logística</h2>
+          <div className="shipping-fields">
+            <label>
+              Monto mínimo de seguro (ARS)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                value={draft.insurance}
+                disabled={confirming}
+                onChange={(event) =>
+                  setDraft({ ...draft, insurance: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              Costo de logística (ARS) · Preguntas frecuentes
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                value={draft.logistics}
+                disabled={confirming}
+                onChange={(event) =>
+                  setDraft({ ...draft, logistics: event.target.value })
+                }
+              />
+            </label>
+          </div>
+        </section>
+        <fieldset
+          className="orders-table backoffice-block backoffice-checks"
+          disabled={confirming}
+        >
           <legend>Operación del sitio</legend>
           <label>
             <input
@@ -136,22 +145,25 @@ export function SiteSettings({
             />{' '}
             Control de stock en web, POS y TikTok
           </label>
+          <p>
+            Activado: la web reserva stock al registrar el pedido y POS y TikTok
+            descuentan al confirmar la venta. Desactivado: las ventas pueden
+            continuar sin reservar ni descontar stock.
+          </p>
+          <button
+            className="shipping-primary"
+            type="submit"
+            disabled={confirming}
+          >
+            Guardar configuración
+          </button>
         </fieldset>
-        <p>
-          Activado: la web reserva stock al registrar el pedido y POS y TikTok
-          descuentan al confirmar la venta. Desactivado: las ventas pueden
-          continuar sin reservar ni descontar stock.
-        </p>
-        <button
-          className="shipping-primary"
-          type="submit"
-          disabled={confirming}
-        >
-          Guardar configuración
-        </button>
       </form>
       {confirming && (
-        <form className="shipping-confirm" onSubmit={confirm}>
+        <form
+          className="shipping-confirm orders-table backoffice-block"
+          onSubmit={confirm}
+        >
           <h2>Confirmar activación del control de stock</h2>
           <label>
             Contraseña de administrador

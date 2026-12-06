@@ -62,7 +62,7 @@ export function DeliveryFollowUp({
   }
 
   return (
-    <div className="orders-table shipping-methods">
+    <div className="orders-table shipping-methods backoffice-block">
       <p>Vista de prueba · Pedido web ficticio #1046</p>
       <h2>Pedido con pago parcial</h2>
       <dl>
@@ -76,7 +76,7 @@ export function DeliveryFollowUp({
         <dd>{authorization ? 'Entregada con autorización' : 'Pendiente'}</dd>
       </dl>
       {authorization ? (
-        <section>
+        <section className="backoffice-block">
           <h2>Pedidos entregados con saldo pendiente</h2>
           <p>Pedido #1046 · Saldo: {money.format(total - initialPaid)}</p>
           <p>

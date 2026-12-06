@@ -275,7 +275,7 @@ export function CollageEditor({
       <div className="collage-editor">
         <div className="collage-controls">
           <section
-            className="collage-control-block"
+            className="backoffice-block collage-control-block"
             aria-labelledby="collage-photos-heading"
           >
             <h3 id="collage-photos-heading">Fotos y distribución</h3>
@@ -412,7 +412,7 @@ export function CollageEditor({
             )}
           </section>
           <section
-            className="collage-control-block"
+            className="backoffice-block collage-control-block"
             aria-labelledby="collage-title-heading"
           >
             <h3 id="collage-title-heading">Rótulo general</h3>
@@ -452,7 +452,7 @@ export function CollageEditor({
           </section>
           {current && (
             <section
-              className="collage-control-block collage-panel-settings"
+              className="backoffice-block collage-control-block collage-panel-settings"
               aria-labelledby="collage-selected-heading"
             >
               <h3 id="collage-selected-heading">Foto seleccionada</h3>

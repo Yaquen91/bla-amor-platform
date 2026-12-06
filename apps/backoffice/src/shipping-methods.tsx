@@ -95,7 +95,7 @@ export function ShippingMethods({
     );
 
   return (
-    <div className="orders-table shipping-methods">
+    <div className="orders-table shipping-methods backoffice-block">
       <div className="orders-header">
         <label>
           Filtrar por localidad{' '}
@@ -278,67 +278,73 @@ function ShippingForm({
   }
 
   return (
-    <form className="orders-table shipping-methods" onSubmit={submit}>
+    <form
+      className="orders-table shipping-methods backoffice-block"
+      onSubmit={submit}
+    >
       <h2>{method ? 'Editar método de envío' : 'Nuevo método de envío'}</h2>
-      <div className="shipping-fields">
-        <label htmlFor="shipping-type">
-          Tipo de método de envío
-          <select
-            id="shipping-type"
-            value={type}
-            onChange={(event) => {
-              setType(event.target.value);
-              setZone('');
-            }}
-            required
-          >
-            <option value="" disabled>
-              Seleccioná un tipo
-            </option>
-            {types.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Localidad{' '}
-          <input
-            name="locality"
-            required
-            maxLength={100}
-            defaultValue={method?.locality}
-          />
-        </label>
-        <label>
-          Precio en pesos{' '}
-          <input
-            name="price"
-            type="number"
-            min="0"
-            step="0.01"
-            required
-            defaultValue={method ? method.cents / 100 : undefined}
-          />
-        </label>
-        {type === 'Envío por moto' && (
-          <label htmlFor="shipping-zone">
-            Zona
+      <fieldset className="backoffice-subsection">
+        <legend>Cobertura y tarifa</legend>
+        <div className="shipping-fields">
+          <label htmlFor="shipping-type">
+            Tipo de método de envío
             <select
-              id="shipping-zone"
-              value={zone}
-              onChange={(event) => setZone(event.target.value)}
+              id="shipping-type"
+              value={type}
+              onChange={(event) => {
+                setType(event.target.value);
+                setZone('');
+              }}
               required
             >
               <option value="" disabled>
-                Seleccioná una zona
+                Seleccioná un tipo
               </option>
-              {zones.map((item) => (
+              {types.map((item) => (
                 <option key={item}>{item}</option>
               ))}
             </select>
           </label>
-        )}
-      </div>
+          <label>
+            Localidad{' '}
+            <input
+              name="locality"
+              required
+              maxLength={100}
+              defaultValue={method?.locality}
+            />
+          </label>
+          <label>
+            Precio en pesos{' '}
+            <input
+              name="price"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              defaultValue={method ? method.cents / 100 : undefined}
+            />
+          </label>
+          {type === 'Envío por moto' && (
+            <label htmlFor="shipping-zone">
+              Zona
+              <select
+                id="shipping-zone"
+                value={zone}
+                onChange={(event) => setZone(event.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  Seleccioná una zona
+                </option>
+                {zones.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className="shipping-row-actions shipping-form-actions">
         <button type="button" onClick={close}>

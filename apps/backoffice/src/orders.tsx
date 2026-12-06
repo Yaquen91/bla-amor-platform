@@ -361,7 +361,7 @@ export function Orders({
         </header>
         <p role="status">{status}</p>
         {section === 'Pedidos' ? (
-          <div className="orders-table">
+          <div className="orders-table backoffice-block">
             <label>
               Buscar por número{' '}
               <input
@@ -541,16 +541,33 @@ function OrderEditor({
         close();
       }}
     >
-      <form onSubmit={submit}>
+      <form className="backoffice-stack" onSubmit={submit}>
         <header className="orders-header">
           <h2 id="order-editor-title">Editar pedido #{order.id}</h2>
           <button type="button" aria-label="Cerrar editor" onClick={close}>
             ×
           </button>
         </header>
-        <p className="order-state">Pendiente de pago</p>
-        <fieldset>
+        <div className="backoffice-context">
+          <section className="backoffice-block" aria-labelledby="order-summary">
+            <h3 id="order-summary">Datos del pedido</h3>
+            <p>
+              <time dateTime={order.createdAt}>
+                {orderDate.format(new Date(order.createdAt))}
+              </time>
+            </p>
+          </section>
+          <section
+            className="backoffice-block"
+            aria-labelledby="order-shipping"
+          >
+            <h3 id="order-shipping">Envío</h3>
+            <p>{order.shipping}</p>
+          </section>
+        </div>
+        <fieldset className="backoffice-block">
           <legend>Forma de pago</legend>
+          <p className="order-state">Pendiente de pago</p>
           {(['Transferencia', 'Pago en local'] as const).map((method) => (
             <label key={method}>
               <input
@@ -563,7 +580,7 @@ function OrderEditor({
             </label>
           ))}
         </fieldset>
-        <section aria-labelledby="order-products">
+        <section className="backoffice-block" aria-labelledby="order-products">
           <h3 id="order-products">Productos</h3>
           <p>Remera básica · Negro · Talle M</p>
           <label>
@@ -584,36 +601,39 @@ function OrderEditor({
             </output>
           </p>
         </section>
-        <label>
-          Motivo del cambio{' '}
-          <textarea
-            required
-            maxLength={300}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </label>
-        <details>
-          <summary>Historial de cambios</summary>
-          {order.history.length === 0 ? (
-            <p>Todavía no hay cambios.</p>
-          ) : (
-            <ul>
-              {order.history.map((item, index) => (
-                <li key={index}>
-                  <strong>{item.actor}</strong> ·{' '}
-                  <time dateTime={item.at}>
-                    {new Date(item.at).toLocaleString('es-AR')}
-                  </time>
-                  <br />
-                  {item.change}
-                  <br />
-                  {item.reason}
-                </li>
-              ))}
-            </ul>
-          )}
-        </details>
+        <section className="backoffice-block" aria-labelledby="order-audit">
+          <h3 id="order-audit">Historial y motivos</h3>
+          <label>
+            Motivo del cambio{' '}
+            <textarea
+              required
+              maxLength={300}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </label>
+          <details>
+            <summary>Historial de cambios</summary>
+            {order.history.length === 0 ? (
+              <p>Todavía no hay cambios.</p>
+            ) : (
+              <ul>
+                {order.history.map((item, index) => (
+                  <li key={index}>
+                    <strong>{item.actor}</strong> ·{' '}
+                    <time dateTime={item.at}>
+                      {new Date(item.at).toLocaleString('es-AR')}
+                    </time>
+                    <br />
+                    {item.change}
+                    <br />
+                    {item.reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        </section>
         <footer>
           <button type="button" onClick={close}>
             Cancelar
