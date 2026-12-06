@@ -1045,6 +1045,7 @@ function ProductEditor({
           <div className="shipping-form-actions">
             <button
               type="button"
+              className="product-action-variant"
               disabled={rows.length >= 300}
               onClick={() =>
                 setRows((current) => [
@@ -1162,6 +1163,7 @@ function ProductEditor({
           <div className="shipping-form-actions collage-launch">
             <button
               type="button"
+              className="product-action-collage"
               disabled={gallery.length >= 16}
               onClick={() => setCollageIndex(-1)}
             >

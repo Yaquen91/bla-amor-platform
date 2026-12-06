@@ -95,6 +95,7 @@ function collageRecipe(value: unknown) {
     '2-2': 4,
     '2-3': 5,
     '3-2': 5,
+    'featured-five': 5,
     '3-3': 6,
     '3-4': 7,
     '4-3': 7,

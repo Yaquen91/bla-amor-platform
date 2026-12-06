@@ -47,6 +47,17 @@ export const templates: Template[] = [
   { id: '2-2', name: '2 + 2', boxes: rows(2, 2) },
   { id: '2-3', name: '2 arriba + 3 abajo', boxes: rows(2, 3) },
   { id: '3-2', name: '3 arriba + 2 abajo', boxes: rows(3, 2) },
+  {
+    id: 'featured-five',
+    name: 'Una destacada',
+    boxes: [
+      { x: 0, y: 0, w: 1 / 3, h: 1 / 3 },
+      { x: 1 / 3, y: 0, w: 1 / 3, h: 1 / 3 },
+      { x: 0, y: 1 / 3, w: 2 / 3, h: 2 / 3 },
+      { x: 2 / 3, y: 0, w: 1 / 3, h: 1 / 2 },
+      { x: 2 / 3, y: 1 / 2, w: 1 / 3, h: 1 / 2 },
+    ],
+  },
   { id: '3-3', name: '3 + 3', boxes: rows(3, 3) },
   { id: '3-4', name: '3 arriba + 4 abajo', boxes: rows(3, 4) },
   { id: '4-3', name: '4 arriba + 3 abajo', boxes: rows(4, 3) },
@@ -477,7 +488,21 @@ export function CollageEditor({
                     type="button"
                     key={item.id}
                     aria-pressed={template?.id === item.id}
-                    onClick={() => setLayout(item.id)}
+                    onClick={() => {
+                      if (item.id === template?.id) return;
+                      setLayout(item.id);
+                      if (item.id === 'featured-five') {
+                        setPanels((items) =>
+                          items.map((panel) => ({
+                            ...panel,
+                            fit: true,
+                            zoom: 1,
+                            x: 0.5,
+                            y: 0.5,
+                          })),
+                        );
+                      }
+                    }}
                   >
                     <span className="collage-layout-symbol" aria-hidden="true">
                       {item.boxes.map((box, index) => (
