@@ -4,7 +4,7 @@ import { ColorChip } from './color-chip';
 import './shipping-methods.css';
 
 export const operations = {
-  pos: { path: '/punto-de-venta', title: 'Punto de venta' },
+  pos: { path: '/punto-deventa', title: 'Punto de venta' },
   control: { path: '/punto-de-control', title: 'Punto de control' },
   stock: { path: '/control-de-stock', title: 'Control de stock' },
 };

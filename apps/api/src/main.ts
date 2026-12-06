@@ -27,6 +27,7 @@ import { toNodeHandler } from 'better-auth/node';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createIdentity } from './identity.js';
 import { createDatabase } from './database.js';
+import { createSalesController } from './sales.js';
 import { createCatalogController } from './catalog.js';
 import {
   profileFields,
@@ -309,6 +310,7 @@ class StoreProductController {
             colorId: true,
             counted: true,
             reserve: true,
+            posReserved: true,
             priceCents: true,
           },
         },
@@ -342,16 +344,21 @@ class StoreProductController {
           })
         : [],
       attributes,
-      variants: product.variants.map(({ counted, reserve, ...variant }) => ({
-        ...variant,
-        available: counted > reserve,
-      })),
+      variants: product.variants.map(
+        ({ counted, reserve, posReserved, ...variant }) => ({
+          ...variant,
+          available: counted > reserve + posReserved,
+        }),
+      ),
     };
   }
 }
 
+const SalesController = createSalesController(db, activeSession, origins);
+
 @Module({
   controllers: [
+    SalesController,
     CatalogController,
     StoreProductController,
     StaffController,

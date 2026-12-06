@@ -387,7 +387,9 @@ export function createCatalogController(
             take: 25,
             include: {
               classification: { include: { parent: true } },
-              variants: { select: { counted: true, reserve: true } },
+              variants: {
+                select: { counted: true, reserve: true, posReserved: true },
+              },
             },
           });
           return {
@@ -400,7 +402,7 @@ export function createCatalogController(
               )?.src,
               variants: variants.length,
               available: variants.reduce(
-                (sum, row) => sum + row.counted - row.reserve,
+                (sum, row) => sum + row.counted - row.reserve - row.posReserved,
                 0,
               ),
             })),
@@ -692,16 +694,15 @@ export function createCatalogController(
               throw new BadRequestException(
                 'Ingresá un conteo para cada variante nueva.',
               );
-            return {
-              ...row,
-              combination,
-              counted,
-              previous,
-              reserve:
-                row.counted === null && previous
-                  ? previous.reserve
-                  : calculateReserve(counted, current),
-            };
+            const reserve =
+              row.counted === null && previous
+                ? previous.reserve
+                : calculateReserve(counted, current);
+            if (reserve + (previous?.posReserved ?? 0) > counted)
+              throw new ConflictException(
+                'El conteo no alcanza para las reservas vigentes de la variante.',
+              );
+            return { ...row, combination, counted, previous, reserve };
           });
           const data = {
             code,
@@ -787,11 +788,16 @@ export function createCatalogController(
         const current =
           (await tx.stockPolicy.findUnique({ where: { id: 1 } })) ?? defaults;
         const result = await tx.catalogVariant.updateMany({
-          where: { id },
+          where: {
+            id,
+            posReserved: { lte: counted - calculateReserve(counted, current) },
+          },
           data: { counted, reserve: calculateReserve(counted, current) },
         });
         if (!result.count)
-          throw new BadRequestException('La variante ya no está disponible.');
+          throw new BadRequestException(
+            'La variante ya no está disponible o el conteo no alcanza para las reservas vigentes.',
+          );
         await tx.catalogProduct.updateMany({
           where: { variants: { some: { id } } },
           data: { hasHistory: true },
@@ -813,14 +819,15 @@ export function createCatalogController(
         );
       const proposed = policy(body);
       const rows = await db.catalogVariant.findMany({
-        select: { counted: true },
+        select: { counted: true, posReserved: true },
       });
       const physical = rows.reduce((sum, row) => sum + row.counted, 0);
       const reserve = rows.reduce(
         (sum, row) => sum + calculateReserve(row.counted, proposed),
         0,
       );
-      return { physical, reserve, available: physical - reserve };
+      const reservedPos = rows.reduce((sum, row) => sum + row.posReserved, 0);
+      return { physical, reserve, available: physical - reserve - reservedPos };
     }
 
     @Patch('stock-policy')
@@ -843,6 +850,13 @@ export function createCatalogController(
           update: proposed,
         });
         const percent = proposed.enabled ? proposed.percentage : 0;
+        const [conflict] = await tx.$queryRaw<
+          { id: string }[]
+        >`SELECT id FROM "CatalogVariant" WHERE ("counted" * ${percent}::integer) / 100 + "posReserved" > "counted" LIMIT 1`;
+        if (conflict)
+          throw new ConflictException(
+            'El porcentaje supera el stock disponible de variantes reservadas en POS.',
+          );
         await tx.$executeRaw`UPDATE "CatalogVariant" SET "reserve" = ("counted" * ${percent}::integer) / 100`;
         return value;
       });

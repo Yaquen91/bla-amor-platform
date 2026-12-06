@@ -4,7 +4,8 @@ import type { Administrator } from '@bla-amor/contracts';
 import './login.css';
 import { Orders } from './orders';
 import { Cashier } from './cashier';
-import { Operations, operations, type OperationRole } from './operations';
+import { SalesDesk } from './sales';
+import { operations, type OperationRole } from './operations';
 
 type Staff =
   | Administrator
@@ -33,6 +34,31 @@ async function loadStaff(): Promise<Staff | null> {
   if (result.status === 401 || result.status === 403) return null;
   if (!result.ok) throw new Error('API no disponible');
   return result.json() as Promise<Staff>;
+}
+
+function CashierWorkspace(props: {
+  actor: string;
+  busy: boolean;
+  signOut: () => Promise<void>;
+}) {
+  const [web, setWeb] = useState(false);
+  return (
+    <>
+      <nav aria-label="Canal de Caja">
+        <button type="button" aria-pressed={!web} onClick={() => setWeb(false)}>
+          Tickets POS
+        </button>
+        <button type="button" aria-pressed={web} onClick={() => setWeb(true)}>
+          Caja de prueba
+        </button>
+      </nav>
+      {web ? (
+        <Cashier {...props} />
+      ) : (
+        <SalesDesk role="cashier" busy={props.busy} signOut={props.signOut} />
+      )}
+    </>
+  );
 }
 
 function Backoffice() {
@@ -117,14 +143,9 @@ function Backoffice() {
   return (
     <main className={admin ? undefined : 'login-page'}>
       {admin?.role === 'cashier' ? (
-        <Cashier actor={admin.email} busy={busy} signOut={signOut} />
+        <CashierWorkspace actor={admin.email} busy={busy} signOut={signOut} />
       ) : admin && admin.role !== 'administrator' ? (
-        <Operations
-          role={admin.role}
-          actor={admin.email}
-          busy={busy}
-          signOut={signOut}
-        />
+        <SalesDesk role={admin.role} busy={busy} signOut={signOut} />
       ) : admin ? (
         <Orders
           actor={admin.email}
