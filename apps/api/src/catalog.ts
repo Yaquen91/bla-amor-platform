@@ -123,6 +123,7 @@ function collageRecipe(value: unknown) {
     const item = object(value);
     return {
       text: string(item.text, max, false),
+      textSize: integer(item.textSize ?? 100, 60, 160),
       x: coordinate(item.x),
       y: coordinate(item.y),
     };

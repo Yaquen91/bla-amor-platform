@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import './collage-editor.css';
 
-export type CollageLabel = { text: string; x: number; y: number };
+export type CollageLabel = {
+  text: string;
+  x: number;
+  y: number;
+  textSize?: number;
+};
 type Panel = {
   src: string;
   label: CollageLabel;
@@ -92,6 +97,10 @@ function Label({
         left: 100 * (region.x + region.w * label.x) + '%',
         top: 100 * (region.y + region.h * label.y) + '%',
         maxWidth: region.w * 96 + '%',
+        fontSize:
+          'calc(clamp(.65rem, 3.8cqw, 1.2rem) * ' +
+          (label.textSize ?? 100) / 100 +
+          ')',
         transform:
           'translate(' + -label.x * 100 + '%, ' + -label.y * 100 + '%)',
       }}
@@ -119,6 +128,43 @@ function Label({
     >
       {label.text}
     </span>
+  );
+}
+
+function TextSize({
+  label,
+  value,
+  change,
+}: {
+  label: string;
+  value?: number;
+  change: (size: number) => void;
+}) {
+  const size = value ?? 100;
+  return (
+    <div className="collage-text-size">
+      <label>
+        {label}
+        <input
+          type="range"
+          min={60}
+          max={160}
+          step={5}
+          value={size}
+          aria-valuetext={size + '%'}
+          onChange={(event) => change(event.target.valueAsNumber)}
+        />
+      </label>
+      <output>{size}%</output>
+      <button
+        type="button"
+        disabled={size === 100}
+        aria-label={'Restablecer ' + label.toLowerCase()}
+        onClick={() => change(100)}
+      >
+        Restablecer
+      </button>
+    </div>
   );
 }
 
@@ -331,6 +377,13 @@ export function CollageEditor({
             />
           </label>
           {title.text && (
+            <TextSize
+              label="Tamaño del rótulo"
+              value={title.textSize}
+              change={(textSize) => setTitle({ ...title, textSize })}
+            />
+          )}
+          {title.text && (
             <div className="shipping-row-actions collage-presets">
               <button
                 type="button"
@@ -361,6 +414,15 @@ export function CollageEditor({
                   }
                 />
               </label>
+              {current.label.text && (
+                <TextSize
+                  label="Tamaño de la etiqueta"
+                  value={current.label.textSize}
+                  change={(textSize) =>
+                    update(selected, { label: { ...current.label, textSize } })
+                  }
+                />
+              )}
               {current.label.text && (
                 <div className="shipping-row-actions collage-presets">
                   <button
@@ -539,6 +601,7 @@ export function CollageEditor({
                       />
                     ),
                 )}
+
                 {title.text && (
                   <Label
                     region={{ x: 0, y: 0, w: 1, h: 1 }}
@@ -611,7 +674,8 @@ async function renderCollage(template: Template, collage: Collage) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, width, height);
     const gap = width * 0.006;
-    function label(value: CollageLabel, box: Box, size: number) {
+    function label(value: CollageLabel, box: Box, baseSize: number) {
+      const size = (baseSize * (value.textSize ?? 100)) / 100;
       const text = value.text.trim();
       if (!ctx || !text) return;
       ctx.font = '700 ' + size + 'px system-ui';
