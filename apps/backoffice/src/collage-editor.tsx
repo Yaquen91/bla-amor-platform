@@ -273,174 +273,203 @@ export function CollageEditor({
         </button>
       </div>
       <div className="collage-editor">
-        <div>
-          <input
-            ref={files}
-            type="file"
-            hidden
-            multiple
-            accept="image/jpeg,image/png,image/webp"
-            aria-label="Fotos del collage"
-            onChange={(event) => {
-              upload(event.currentTarget.files);
-              event.currentTarget.value = '';
-            }}
-          />
-          <button
-            type="button"
-            className="pattern-dropzone"
-            disabled={working || panels.length >= 8}
-            data-dragging={over}
-            onClick={() => files.current?.click()}
-            onDragOver={(event) => {
-              if (event.dataTransfer.types.includes('Files')) {
-                event.preventDefault();
-                setOver(true);
-              }
-            }}
-            onDragLeave={() => setOver(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setOver(false);
-              upload(event.dataTransfer.files);
-            }}
+        <div className="collage-controls">
+          <section
+            className="collage-control-block"
+            aria-labelledby="collage-photos-heading"
           >
-            <strong>Arrastrá fotos o elegí archivos</strong>
-            <span>{panels.length} de 8 fotos · mínimo 2</span>
-          </button>
-          {sources.length > 0 && (
-            <details className="collage-sources">
-              <summary>Usar fotos de la galería</summary>
-              <div>
-                {sources.map((item, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    disabled={working || panels.length >= 8}
-                    aria-label={
-                      'Agregar foto de galería ' +
-                      (index + 1) +
-                      (item.color ? ' · ' + item.color : '')
-                    }
-                    onClick={() =>
-                      void add([
-                        async () => {
-                          const response = await fetch(item.src);
-                          const blob = await response.blob();
-                          return panelFrom(
-                            await prepare(
-                              new File([blob], 'foto de galería', {
-                                type: blob.type,
-                              }),
-                            ),
-                            item.color,
-                          );
-                        },
-                      ])
-                    }
-                  >
-                    <img src={item.src} alt="" />
-                    {item.color || 'Foto ' + (index + 1)}
-                  </button>
-                ))}
-              </div>
-            </details>
-          )}
-          {options.length > 0 && (
-            <fieldset className="collage-layouts">
-              <legend>
-                <span className="collage-layout-heading">
-                  Distribución
-                  <span className="collage-layout-help">
+            <h3 id="collage-photos-heading">Fotos y distribución</h3>
+            <input
+              ref={files}
+              type="file"
+              hidden
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="Fotos del collage"
+              onChange={(event) => {
+                upload(event.currentTarget.files);
+                event.currentTarget.value = '';
+              }}
+            />
+            <button
+              type="button"
+              className="pattern-dropzone"
+              disabled={working || panels.length >= 8}
+              data-dragging={over}
+              onClick={() => files.current?.click()}
+              onDragOver={(event) => {
+                if (event.dataTransfer.types.includes('Files')) {
+                  event.preventDefault();
+                  setOver(true);
+                }
+              }}
+              onDragLeave={() => setOver(false)}
+              onDrop={(event) => {
+                event.preventDefault();
+                setOver(false);
+                upload(event.dataTransfer.files);
+              }}
+            >
+              <strong>Arrastrá fotos o elegí archivos</strong>
+              <span>{panels.length} de 8 fotos · mínimo 2</span>
+            </button>
+            {sources.length > 0 && (
+              <details className="collage-sources">
+                <summary>Usar fotos de la galería</summary>
+                <div>
+                  {sources.map((item, index) => (
                     <button
+                      key={index}
                       type="button"
-                      className="collage-info"
-                      aria-label="Distribuciones según la cantidad de fotos"
-                      aria-describedby="collage-layout-guide"
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') event.currentTarget.blur();
-                      }}
+                      disabled={working || panels.length >= 8}
+                      aria-label={
+                        'Agregar foto de galería ' +
+                        (index + 1) +
+                        (item.color ? ' · ' + item.color : '')
+                      }
+                      onClick={() =>
+                        void add([
+                          async () => {
+                            const response = await fetch(item.src);
+                            const blob = await response.blob();
+                            return panelFrom(
+                              await prepare(
+                                new File([blob], 'foto de galería', {
+                                  type: blob.type,
+                                }),
+                              ),
+                              item.color,
+                            );
+                          },
+                        ])
+                      }
                     >
-                      ⓘ
+                      <img src={item.src} alt="" />
+                      {item.color || 'Foto ' + (index + 1)}
                     </button>
-                    <span
-                      id="collage-layout-guide"
-                      role="tooltip"
-                      className="collage-layout-guide"
-                    >
-                      {Array.from({ length: 7 }, (_, index) => index + 2).map(
-                        (count) => (
-                          <span
-                            key={count}
-                            data-current={count === panels.length}
-                          >
-                            <strong>{count} fotos</strong>
-                            {' · '}
-                            {templates
-                              .filter((item) => item.boxes.length === count)
-                              .map((item) => item.name)
-                              .join(' / ')}
-                          </span>
-                        ),
-                      )}
+                  ))}
+                </div>
+              </details>
+            )}
+            {options.length > 0 && (
+              <fieldset className="collage-layouts">
+                <legend>
+                  <span className="collage-layout-heading">
+                    Distribución
+                    <span className="collage-layout-help">
+                      <button
+                        type="button"
+                        className="collage-info"
+                        aria-label="Distribuciones según la cantidad de fotos"
+                        aria-describedby="collage-layout-guide"
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape')
+                            event.currentTarget.blur();
+                        }}
+                      >
+                        ⓘ
+                      </button>
+                      <span
+                        id="collage-layout-guide"
+                        role="tooltip"
+                        className="collage-layout-guide"
+                      >
+                        {Array.from({ length: 7 }, (_, index) => index + 2).map(
+                          (count) => (
+                            <span
+                              key={count}
+                              data-current={count === panels.length}
+                            >
+                              <strong>{count} fotos</strong>
+                              {' · '}
+                              {templates
+                                .filter((item) => item.boxes.length === count)
+                                .map((item) => item.name)
+                                .join(' / ')}
+                            </span>
+                          ),
+                        )}
+                      </span>
                     </span>
                   </span>
-                </span>
-              </legend>
-              {options.map((item) => (
+                </legend>
+                {options.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    aria-pressed={template?.id === item.id}
+                    onClick={() => setLayout(item.id)}
+                  >
+                    <span className="collage-layout-symbol" aria-hidden="true">
+                      {item.boxes.map((box, index) => (
+                        <i key={index} style={boxStyle(box)} />
+                      ))}
+                    </span>
+                    {item.name}
+                  </button>
+                ))}
+              </fieldset>
+            )}
+          </section>
+          <section
+            className="collage-control-block"
+            aria-labelledby="collage-title-heading"
+          >
+            <h3 id="collage-title-heading">Rótulo general</h3>
+            <label className="collage-control-field">
+              Texto del rótulo
+              <input
+                maxLength={42}
+                value={title.text}
+                onChange={(event) =>
+                  setTitle({ ...title, text: event.target.value })
+                }
+              />
+            </label>
+            {title.text && (
+              <TextSize
+                label="Tamaño del rótulo"
+                value={title.textSize}
+                change={(textSize) => setTitle({ ...title, textSize })}
+              />
+            )}
+            {title.text && (
+              <div className="shipping-row-actions collage-presets">
                 <button
                   type="button"
-                  key={item.id}
-                  aria-pressed={template?.id === item.id}
-                  onClick={() => setLayout(item.id)}
+                  onClick={() => setTitle({ ...title, x: 0.5, y: 0.5 })}
                 >
-                  <span className="collage-layout-symbol" aria-hidden="true">
-                    {item.boxes.map((box, index) => (
-                      <i key={index} style={boxStyle(box)} />
-                    ))}
-                  </span>
-                  {item.name}
+                  Centro
                 </button>
-              ))}
-            </fieldset>
-          )}
-          <label>
-            Rótulo general{' '}
-            <input
-              maxLength={42}
-              value={title.text}
-              onChange={(event) =>
-                setTitle({ ...title, text: event.target.value })
-              }
-            />
-          </label>
-          {title.text && (
-            <TextSize
-              label="Tamaño del rótulo"
-              value={title.textSize}
-              change={(textSize) => setTitle({ ...title, textSize })}
-            />
-          )}
-          {title.text && (
-            <div className="shipping-row-actions collage-presets">
-              <button
-                type="button"
-                onClick={() => setTitle({ ...title, x: 0.5, y: 0.5 })}
-              >
-                Centro
-              </button>
-              <button
-                type="button"
-                onClick={() => setTitle({ ...title, x: 0.5, y: 0.94 })}
-              >
-                Al pie
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  onClick={() => setTitle({ ...title, x: 0.5, y: 0.94 })}
+                >
+                  Al pie
+                </button>
+              </div>
+            )}
+          </section>
           {current && (
-            <fieldset className="collage-panel-settings">
-              <legend>Foto {selected + 1}</legend>
-              <label>
+            <section
+              className="collage-control-block collage-panel-settings"
+              aria-labelledby="collage-selected-heading"
+            >
+              <h3 id="collage-selected-heading">Foto seleccionada</h3>
+              <label className="collage-control-field">
+                Foto
+                <select
+                  value={selected}
+                  onChange={(event) => setSelected(Number(event.target.value))}
+                >
+                  {panels.map((_, index) => (
+                    <option key={index} value={index}>
+                      Foto {index + 1} de {panels.length}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="collage-control-field">
                 Etiqueta{' '}
                 <input
                   maxLength={28}
@@ -485,7 +514,7 @@ export function CollageEditor({
                   </button>
                 </div>
               )}
-              <label>
+              <label className="collage-control-field">
                 Zoom · {Math.round((current.zoom ?? 1) * 100)}%
                 <input
                   type="range"
@@ -526,7 +555,7 @@ export function CollageEditor({
                 Bajá el zoom para alejar la foto. Los controles de posición la
                 mueven dentro del panel.
               </p>
-              <label>
+              <label className="collage-control-field">
                 Posición de izquierda a derecha{' '}
                 <input
                   type="range"
@@ -539,7 +568,7 @@ export function CollageEditor({
                   }
                 />
               </label>
-              <label>
+              <label className="collage-control-field">
                 Posición de arriba hacia abajo{' '}
                 <input
                   type="range"
@@ -563,10 +592,10 @@ export function CollageEditor({
               >
                 Quitar foto
               </button>
-            </fieldset>
+            </section>
           )}
         </div>
-        <div>
+        <div className="collage-preview">
           <h3>Vista previa</h3>
           {template ? (
             <>

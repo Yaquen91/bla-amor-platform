@@ -31,11 +31,67 @@
 .collage-sources {
   margin-block: 0.75rem;
 }
-.collage-editor :is(.collage-layouts, .collage-panel-settings) {
-  margin-block: 1rem;
+.collage-controls {
+  display: grid;
+  gap: 0.875rem;
+  align-content: start;
+  min-width: 0;
 }
-.collage-panel-settings label + label {
-  margin-block: 0.5rem;
+
+.collage-control-block {
+  min-width: 0;
+  padding: clamp(0.75rem, 2vw, 1rem);
+  border: 1px solid #e6dce0;
+  border-radius: 10px;
+  background: #fcf9fa;
+}
+
+.collage-control-block h3 {
+  margin: 0 0 0.75rem;
+}
+
+.collage-control-block .collage-layouts {
+  padding: 0;
+  border: 0;
+  margin: 0.75rem 0 0;
+  min-width: 0;
+}
+
+.collage-control-field {
+  display: grid;
+  gap: 0.375rem;
+  margin-block: 0.625rem;
+}
+
+.collage-control-field :is(input, select) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+}
+
+.collage-control-field :is(input:not([type='range']), select) {
+  min-height: 44px;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid #81797c;
+  border-radius: 7px;
+  background: white;
+  font: inherit;
+}
+
+.collage-dialog input[type='range'] {
+  accent-color: #cd0029;
+}
+
+.collage-preview {
+  min-width: 0;
+}
+
+@media (min-width: 651px) {
+  .collage-preview {
+    position: sticky;
+    align-self: start;
+    top: 0;
+  }
 }
 .collage-presets {
   margin-block: 0.5rem;
