@@ -159,3 +159,48 @@
   min-width: 3ch;
   font-variant-numeric: tabular-nums;
 }
+
+.collage-layout-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.collage-layout-help {
+  position: relative;
+}
+
+.orders-shell .collage-layout-help .collage-info {
+  min-height: 32px;
+  min-width: 32px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  border-radius: 50%;
+}
+
+.collage-layout-guide {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  inset-block-start: 100%;
+  inset-inline-start: -5rem;
+  box-sizing: border-box;
+  width: min(22rem, calc(100vw - 4rem));
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: #211d1e;
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.collage-layout-help:is(:hover, :focus-within) .collage-layout-guide {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.collage-layout-guide [data-current='true'] {
+  color: #ffc0ce;
+}

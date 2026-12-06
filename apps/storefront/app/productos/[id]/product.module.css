@@ -107,8 +107,9 @@
 
 .heroPhoto {
   display: block;
-  width: 100%;
-  max-height: 34rem;
+  width: min(100%, 23rem);
+  aspect-ratio: 2 / 3;
+  margin-inline: auto;
   object-fit: contain;
   border-radius: 0.625rem;
   background: #faf8f8;
@@ -116,8 +117,8 @@
 
 .galleryThumb {
   display: block;
-  width: 3rem;
+  width: 2rem;
   height: 3rem;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 0.25rem;
 }

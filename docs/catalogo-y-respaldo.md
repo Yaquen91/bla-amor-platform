@@ -27,3 +27,7 @@ Eliminar pide confirmación. Si se registraron ajustes de stock, la API solo per
 En Imágenes → Crear collage podés cargar entre 2 y 8 fotos o reutilizar fotografías de la galería. La cantidad de fotos determina las distribuciones disponibles. Arrastrá para intercambiar paneles y usá los controles de encuadre para centrar la prenda. El rótulo general y las etiquetas por foto ofrecen posiciones predefinidas y se pueden desplazar dentro del collage o de su panel.
 
 El collage se agrega al final de la galería. Al guardar el producto quedan guardadas la imagen final y su composición editable. La tienda recibe la imagen final. Las asociaciones con color y estampado se gestionan desde su tarjeta de galería.
+
+## Proporción de imágenes
+
+La ficha de producto mantiene un marco vertical 2:3 al cambiar de foto o color. Las imágenes y collages se muestran completos, con fondo neutro si sobra espacio. El backoffice usa miniaturas 2:3 sin recorte. Para las futuras tarjetas de inicio y catálogo, el marco será 2:3 y la portada fotográfica lo llenará. Una portada de 800 × 1200 píxeles encaja directamente. Los collages se mantienen completos para preservar sus paneles y etiquetas.

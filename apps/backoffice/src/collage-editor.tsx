@@ -348,7 +348,45 @@ export function CollageEditor({
           )}
           {options.length > 0 && (
             <fieldset className="collage-layouts">
-              <legend>Distribución</legend>
+              <legend>
+                <span className="collage-layout-heading">
+                  Distribución
+                  <span className="collage-layout-help">
+                    <button
+                      type="button"
+                      className="collage-info"
+                      aria-label="Distribuciones según la cantidad de fotos"
+                      aria-describedby="collage-layout-guide"
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') event.currentTarget.blur();
+                      }}
+                    >
+                      ⓘ
+                    </button>
+                    <span
+                      id="collage-layout-guide"
+                      role="tooltip"
+                      className="collage-layout-guide"
+                    >
+                      {Array.from({ length: 7 }, (_, index) => index + 2).map(
+                        (count) => (
+                          <span
+                            key={count}
+                            data-current={count === panels.length}
+                          >
+                            <strong>{count} fotos</strong>
+                            {' · '}
+                            {templates
+                              .filter((item) => item.boxes.length === count)
+                              .map((item) => item.name)
+                              .join(' / ')}
+                          </span>
+                        ),
+                      )}
+                    </span>
+                  </span>
+                </span>
+              </legend>
               {options.map((item) => (
                 <button
                   type="button"

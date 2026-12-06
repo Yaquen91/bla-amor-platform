@@ -271,7 +271,7 @@
 .product-photo .product-drag-image {
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 2 / 3;
   object-fit: contain;
   cursor: grab;
 }
