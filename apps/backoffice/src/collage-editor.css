@@ -139,11 +139,11 @@
 .orders-shell .collage-cell[aria-pressed='true'] {
   border-color: #cd0029;
 }
-.collage-cell img {
+.collage-panel-image {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  pointer-events: none;
 }
 .collage-caption {
   position: absolute;

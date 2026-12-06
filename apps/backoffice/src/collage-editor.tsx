@@ -60,9 +60,88 @@ const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const panelFrom = (src: string, color = ''): Panel => ({
   src,
   label: { ...defaultCaption, text: color },
+  fit: true,
   x: 0.5,
   y: 0.5,
 });
+
+function imageFrame(
+  panel: Panel,
+  imageWidth: number,
+  imageHeight: number,
+  width: number,
+  height: number,
+  gap: number,
+) {
+  const measure = panel.fit ? Math.min : Math.max;
+  const scale =
+    measure((width - gap) / imageWidth, (height - gap) / imageHeight) *
+    (panel.zoom ?? 1);
+  const w = imageWidth * scale;
+  const h = imageHeight * scale;
+  return {
+    x: gap / 2 + (width - gap - w) * panel.x,
+    y: gap / 2 + (height - gap - h) * panel.y,
+    w,
+    h,
+  };
+}
+
+function PanelImage({
+  panel,
+  width,
+  height,
+}: {
+  panel: Panel;
+  width: number;
+  height: number;
+}) {
+  const [natural, setNatural] = useState<{ width: number; height: number }>();
+  const frame =
+    natural &&
+    imageFrame(panel, natural.width, natural.height, width, height, 6);
+  return (
+    <>
+      <img
+        src={panel.src}
+        alt=""
+        hidden
+        onLoad={(event) => {
+          const image = event.currentTarget;
+          setNatural({
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+          });
+        }}
+      />
+      {frame && (
+        <svg
+          className="collage-panel-image"
+          aria-hidden="true"
+          viewBox={'0 0 ' + width + ' ' + height}
+          preserveAspectRatio="none"
+        >
+          <svg
+            x={3}
+            y={3}
+            width={width - 6}
+            height={height - 6}
+            overflow="hidden"
+          >
+            <image
+              href={panel.src}
+              x={frame.x - 3}
+              y={frame.y - 3}
+              width={frame.w}
+              height={frame.h}
+              preserveAspectRatio="none"
+            />
+          </svg>
+        </svg>
+      )}
+    </>
+  );
+}
 
 function Label({
   label,
@@ -540,20 +619,20 @@ export function CollageEditor({
                     })
                   }
                 >
-                  Ver foto completa
+                  {current.fit ? 'Llenar panel' : 'Ver foto completa'}
                 </button>
                 <button
                   type="button"
                   onClick={() =>
-                    update(selected, { fit: false, zoom: 1, x: 0.5, y: 0.5 })
+                    update(selected, { fit: true, zoom: 1, x: 0.5, y: 0.5 })
                   }
                 >
                   Restablecer encuadre
                 </button>
               </div>
               <p className="product-gallery-hint">
-                Bajá el zoom para alejar la foto. Los controles de posición la
-                mueven dentro del panel.
+                Bajá el zoom para ver más de la foto. Los controles de posición
+                la mueven dentro del panel.
               </p>
               <label className="collage-control-field">
                 Posición de izquierda a derecha{' '}
@@ -597,6 +676,26 @@ export function CollageEditor({
         </div>
         <div className="collage-preview">
           <h3>Vista previa</h3>
+          {template && (
+            <div className="shipping-row-actions collage-presets">
+              <button
+                type="button"
+                onClick={() =>
+                  setPanels((items) =>
+                    items.map((panel) => ({
+                      ...panel,
+                      fit: !current.fit,
+                      zoom: 1,
+                      x: 0.5,
+                      y: 0.5,
+                    })),
+                  )
+                }
+              >
+                Mostrar todas completas
+              </button>
+            </div>
+          )}
           {template ? (
             <>
               <p>
@@ -642,18 +741,14 @@ export function CollageEditor({
                       setDragged(undefined);
                     }}
                   >
-                    <img
-                      src={panel.src}
-                      alt=""
-                      draggable={false}
-                      style={{
-                        objectFit: panel.fit ? 'contain' : 'cover',
-                        transform: 'scale(' + (panel.zoom ?? 1) + ')',
-                        transformOrigin:
-                          panel.x * 100 + '% ' + panel.y * 100 + '%',
-                        objectPosition:
-                          panel.x * 100 + '% ' + panel.y * 100 + '%',
-                      }}
+                    <PanelImage
+                      key={panel.src}
+                      panel={panel}
+                      width={template.boxes[index]!.w * 1000}
+                      height={
+                        template.boxes[index]!.h *
+                        (template.landscape ? (1000 * 2) / 3 : 1250)
+                      }
                     />
                   </button>
                 ))}
@@ -774,25 +869,19 @@ async function renderCollage(template: Template, collage: Collage) {
         box = boxes[index]!;
       const w = box.w - gap,
         h = box.h - gap;
-      const ratio = panel.fit ? Math.min : Math.max;
-      const scale =
-        ratio(w / image.naturalWidth, h / image.naturalHeight) *
-        (panel.zoom ?? 1);
-      const imageWidth = image.naturalWidth * scale;
-      const imageHeight = image.naturalHeight * scale;
-      const left = box.x + gap / 2;
-      const top = box.y + gap / 2;
+      const frame = imageFrame(
+        panel,
+        image.naturalWidth,
+        image.naturalHeight,
+        box.w,
+        box.h,
+        gap,
+      );
       ctx.save();
       ctx.beginPath();
-      ctx.rect(left, top, w, h);
+      ctx.rect(box.x + gap / 2, box.y + gap / 2, w, h);
       ctx.clip();
-      ctx.drawImage(
-        image,
-        left + (w - imageWidth) * panel.x,
-        top + (h - imageHeight) * panel.y,
-        imageWidth,
-        imageHeight,
-      );
+      ctx.drawImage(image, box.x + frame.x, box.y + frame.y, frame.w, frame.h);
       ctx.restore();
     });
     collage.panels.forEach((panel, index) =>
