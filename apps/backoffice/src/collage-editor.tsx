@@ -709,7 +709,7 @@ export function CollageEditor({
                   setPanels((items) =>
                     items.map((panel) => ({
                       ...panel,
-                      fit: !current.fit,
+                      fit: true,
                       zoom: 1,
                       x: 0.5,
                       y: 0.5,
