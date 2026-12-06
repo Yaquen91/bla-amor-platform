@@ -126,3 +126,12 @@
 .collage-launch {
   margin-block: 0 0.75rem;
 }
+
+.orders-shell .collage-cell {
+  background: white;
+}
+
+.collage-presets button[aria-pressed='true'] {
+  border-color: #cd0029;
+  background: #fff5f7;
+}

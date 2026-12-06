@@ -2,7 +2,14 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import './collage-editor.css';
 
 export type CollageLabel = { text: string; x: number; y: number };
-type Panel = { src: string; label: CollageLabel; x: number; y: number };
+type Panel = {
+  src: string;
+  label: CollageLabel;
+  x: number;
+  y: number;
+  zoom?: number;
+  fit?: boolean;
+};
 export type Collage = { layout: string; title: CollageLabel; panels: Panel[] };
 type PhotoSource = { src: string; color: string };
 type Box = { x: number; y: number; w: number; h: number };
@@ -379,7 +386,48 @@ export function CollageEditor({
                 </div>
               )}
               <label>
-                Encuadre horizontal{' '}
+                Zoom · {Math.round((current.zoom ?? 1) * 100)}%
+                <input
+                  type="range"
+                  min={0.25}
+                  max={2}
+                  step={0.01}
+                  value={current.zoom ?? 1}
+                  onChange={(event) =>
+                    update(selected, { zoom: event.target.valueAsNumber })
+                  }
+                />
+              </label>
+              <div className="shipping-row-actions collage-presets">
+                <button
+                  type="button"
+                  aria-pressed={!!current.fit}
+                  onClick={() =>
+                    update(selected, {
+                      fit: !current.fit,
+                      zoom: 1,
+                      x: 0.5,
+                      y: 0.5,
+                    })
+                  }
+                >
+                  Ver foto completa
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    update(selected, { fit: false, zoom: 1, x: 0.5, y: 0.5 })
+                  }
+                >
+                  Restablecer encuadre
+                </button>
+              </div>
+              <p className="product-gallery-hint">
+                Bajá el zoom para alejar la foto. Los controles de posición la
+                mueven dentro del panel.
+              </p>
+              <label>
+                Posición de izquierda a derecha{' '}
                 <input
                   type="range"
                   min={0}
@@ -392,7 +440,7 @@ export function CollageEditor({
                 />
               </label>
               <label>
-                Encuadre vertical{' '}
+                Posición de arriba hacia abajo{' '}
                 <input
                   type="range"
                   min={0}
@@ -470,6 +518,10 @@ export function CollageEditor({
                       alt=""
                       draggable={false}
                       style={{
+                        objectFit: panel.fit ? 'contain' : 'cover',
+                        transform: 'scale(' + (panel.zoom ?? 1) + ')',
+                        transformOrigin:
+                          panel.x * 100 + '% ' + panel.y * 100 + '%',
                         objectPosition:
                           panel.x * 100 + '% ' + panel.y * 100 + '%',
                       }}
@@ -591,20 +643,26 @@ async function renderCollage(template: Template, collage: Collage) {
         box = boxes[index]!;
       const w = box.w - gap,
         h = box.h - gap;
-      const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
-      const sw = w / scale,
-        sh = h / scale;
+      const ratio = panel.fit ? Math.min : Math.max;
+      const scale =
+        ratio(w / image.naturalWidth, h / image.naturalHeight) *
+        (panel.zoom ?? 1);
+      const imageWidth = image.naturalWidth * scale;
+      const imageHeight = image.naturalHeight * scale;
+      const left = box.x + gap / 2;
+      const top = box.y + gap / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, top, w, h);
+      ctx.clip();
       ctx.drawImage(
         image,
-        (image.naturalWidth - sw) * panel.x,
-        (image.naturalHeight - sh) * panel.y,
-        sw,
-        sh,
-        box.x + gap / 2,
-        box.y + gap / 2,
-        w,
-        h,
+        left + (w - imageWidth) * panel.x,
+        top + (h - imageHeight) * panel.y,
+        imageWidth,
+        imageHeight,
       );
+      ctx.restore();
     });
     collage.panels.forEach((panel, index) =>
       label(panel.label, boxes[index]!, width * 0.038),

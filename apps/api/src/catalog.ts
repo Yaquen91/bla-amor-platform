@@ -71,6 +71,20 @@ type GalleryPhoto = {
   collage?: ReturnType<typeof collageRecipe>;
 };
 
+function collageZoom(value: unknown) {
+  if (value === undefined) return 1;
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value < 0.25 ||
+    value > 2
+  )
+    throw new BadRequestException(
+      'El zoom del collage está fuera del rango permitido.',
+    );
+  return value;
+}
+
 function collageRecipe(value: unknown) {
   const input = object(value);
   const layout = string(input.layout, 24);
@@ -125,6 +139,8 @@ function collageRecipe(value: unknown) {
         x: coordinate(item.x),
         y: coordinate(item.y),
         label: label(item.label, 28),
+        zoom: collageZoom(item.zoom),
+        fit: item.fit === true,
       };
     }),
   };
