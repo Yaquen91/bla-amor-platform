@@ -80,7 +80,7 @@
   font-size: 1.3em;
   font-weight: 800;
 }
-@page {
+@page order-a4 {
   size: A4;
   margin: 12mm;
 }
@@ -89,6 +89,7 @@
     display: none;
   }
   .print-sheet {
+    page: order-a4;
     margin: 0;
     padding: 0;
     max-width: none;

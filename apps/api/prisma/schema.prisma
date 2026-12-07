@@ -163,17 +163,21 @@ model PosSale {
   requestId String @unique
   actorId String
   station Int
+  channel String @default("pos")
   seller String
   customerId String?
   customer PosCustomer? @relation(fields: [customerId], references: [id])
   customerName String
+  issuerEmail String?
   status String @default("reserved")
   totalCents Int
   createdAt DateTime @default(now())
   controlledBy String?
   collectedBy String?
+  deliveryStatus String?
   lines PosLine[]
   payments PosPayment[]
+  revisions PosSaleRevision[]
 }
 
 model PosLine {
@@ -216,4 +220,23 @@ model InventoryMovement {
   note String?
   createdAt DateTime @default(now())
   @@index([variantId, createdAt])
+}
+
+model PosSaleRevision {
+  id String @id @default(uuid())
+  saleId Int
+  sale PosSale @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  actorId String
+  actorName String
+  action String
+  reason String
+  changes Json
+  effectiveAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([saleId, createdAt])
+}
+
+model PosPrintSettings {
+  id Int @id
+  includeMatrix Boolean @default(true)
 }

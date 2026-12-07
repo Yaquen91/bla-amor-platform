@@ -1,0 +1,85 @@
+.report-options button[aria-pressed='true'] {
+  background: #f8e8ec;
+  color: #a60026;
+  border-color: #e6c0ca;
+}
+.report-sheet h2,
+.report-sheet h3,
+.report-sheet p {
+  margin: 0 0 0.45rem;
+}
+.report-note {
+  font-size: 0.85rem;
+  color: #61575a;
+}
+.report-trend {
+  display: grid;
+  gap: 0.4rem;
+  max-height: 19rem;
+  overflow: auto;
+}
+.report-trend-row {
+  display: grid;
+  grid-template-columns: 5rem minmax(2rem, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.report-trend-row i,
+.report-key {
+  display: block;
+  background: #a60026;
+  height: 0.35rem;
+  border-radius: 1rem;
+}
+.report-trend-row i + i {
+  margin-top: 0.2rem;
+}
+.report-key {
+  display: inline-block;
+  width: 0.75rem;
+  margin-inline: 0.3rem;
+}
+.report-trend-row i.collected,
+.report-key.collected {
+  background: #686075;
+}
+@page sales-report {
+  size: A4 portrait;
+  margin: 10mm;
+}
+@media print {
+  body:has(.report-sheet) .orders-shell {
+    display: block;
+    background: white;
+    min-height: 0;
+  }
+  body:has(.report-sheet) .orders-shell > :not(.orders-content),
+  body:has(.report-sheet) .orders-content > :not(.sales-reports),
+  .sales-reports .report-options,
+  .sales-reports > :not(.report-sheet),
+  .report-sheet section:has(.report-trend) {
+    display: none !important;
+  }
+  body:has(.report-sheet) .orders-content,
+  .sales-reports {
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .report-sheet {
+    page: sales-report;
+    font-size: 10pt;
+  }
+  .report-sheet .payment-metrics {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .report-sheet .orders-table-scroll {
+    overflow: visible;
+  }
+  .report-sheet .orders-table-scroll table {
+    min-width: 0;
+  }
+  .report-sheet section {
+    break-inside: avoid;
+  }
+}

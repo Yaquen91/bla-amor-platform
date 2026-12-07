@@ -1,11 +1,11 @@
+import { adminPath, adminSection } from './administracion/admin-routes';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Administrator } from '@bla-amor/contracts';
 import './login.css';
-import { Orders } from './orders';
-import { Cashier } from './cashier';
-import { SalesDesk } from './sales';
-import { operations, type OperationRole } from './operations';
+import { Orders } from './pedidos/orders';
+import { SalesDesk } from './ventas/sales';
+import { operations, type OperationRole } from './operaciones/operations';
 
 type Staff =
   | Administrator
@@ -36,31 +36,6 @@ async function loadStaff(): Promise<Staff | null> {
   return result.json() as Promise<Staff>;
 }
 
-function CashierWorkspace(props: {
-  actor: string;
-  busy: boolean;
-  signOut: () => Promise<void>;
-}) {
-  const [web, setWeb] = useState(false);
-  return (
-    <>
-      <nav aria-label="Canal de Caja">
-        <button type="button" aria-pressed={!web} onClick={() => setWeb(false)}>
-          Tickets POS
-        </button>
-        <button type="button" aria-pressed={web} onClick={() => setWeb(true)}>
-          Caja de prueba
-        </button>
-      </nav>
-      {web ? (
-        <Cashier {...props} />
-      ) : (
-        <SalesDesk role="cashier" busy={props.busy} signOut={props.signOut} />
-      )}
-    </>
-  );
-}
-
 function Backoffice() {
   const [admin, setAdmin] = useState<Staff | null>(null);
   const [busy, setBusy] = useState(true);
@@ -75,17 +50,22 @@ function Backoffice() {
 
   useEffect(() => {
     if (busy) return;
+    const { pathname, search, hash } = window.location;
+    if (
+      !admin &&
+      (pathname === '/administracion' ||
+        pathname.startsWith('/administracion/'))
+    )
+      return;
     const target = !admin
       ? '/administracion'
       : admin.role === 'cashier'
         ? '/caja'
         : admin.role === 'administrator'
-          ? '/administracion/pedidos'
+          ? adminPath(adminSection(window.location))
           : operations[admin.role].path;
-    if (window.location.pathname !== target) {
-      const hash = admin?.role === 'administrator' ? window.location.hash : '';
-      window.history.replaceState(null, '', target + hash);
-    }
+    if (pathname !== target || hash)
+      window.history.replaceState(null, '', target + search);
   }, [admin, busy]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
@@ -132,6 +112,7 @@ function Backoffice() {
     try {
       const result = await call('/api/auth/sign-out', {});
       if (!result.ok) throw new Error('Error de cierre');
+      window.history.replaceState(null, '', '/administracion');
       setAdmin(null);
     } catch {
       setError('No se pudo cerrar la sesión. Volvé a intentar.');
@@ -142,9 +123,7 @@ function Backoffice() {
 
   return (
     <main className={admin ? undefined : 'login-page'}>
-      {admin?.role === 'cashier' ? (
-        <CashierWorkspace actor={admin.email} busy={busy} signOut={signOut} />
-      ) : admin && admin.role !== 'administrator' ? (
+      {admin && admin.role !== 'administrator' ? (
         <SalesDesk role={admin.role} busy={busy} signOut={signOut} />
       ) : admin ? (
         <Orders

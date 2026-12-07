@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import './shipping-methods.css';
+import '../compartido/shipping-methods.css';
 
 const api = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3001';
 const money = new Intl.NumberFormat('es-AR', {
@@ -62,19 +62,28 @@ export function DeliveryFollowUp({
   }
 
   return (
-    <div className="orders-table shipping-methods backoffice-block">
+    <div className="orders-table shipping-methods backoffice-stack payment-follow-up">
       <p>Vista de prueba · Pedido web ficticio #1046</p>
       <h2>Pedido con pago parcial</h2>
-      <dl>
-        <dt>Total</dt>
-        <dd>{money.format(total)}</dd>
-        <dt>Cobrado y verificado</dt>
-        <dd>{money.format(initialPaid)}</dd>
-        <dt>Saldo pendiente</dt>
-        <dd>{money.format(total - initialPaid)}</dd>
-        <dt>Entrega</dt>
-        <dd>{authorization ? 'Entregada con autorización' : 'Pendiente'}</dd>
+      <dl className="payment-metrics">
+        <div>
+          <dt>Total</dt>
+          <dd>{money.format(total)}</dd>
+        </div>
+        <div>
+          <dt>Cobrado y verificado</dt>
+          <dd>{money.format(initialPaid)}</dd>
+        </div>
+        <div className="payment-metrics-balance">
+          <dt>Saldo pendiente</dt>
+          <dd>{money.format(total - initialPaid)}</dd>
+        </div>
+        <div>
+          <dt>Entrega</dt>
+          <dd>{authorization ? 'Entregada con autorización' : 'Pendiente'}</dd>
+        </div>
       </dl>
+
       {authorization ? (
         <section className="backoffice-block">
           <h2>Pedidos entregados con saldo pendiente</h2>

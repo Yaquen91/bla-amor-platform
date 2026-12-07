@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import './orders.css';
-import { ColorChip } from './color-chip';
-import './shipping-methods.css';
+import '../compartido/orders.css';
+import { ColorChip } from '../compartido/color-chip';
+import '../compartido/shipping-methods.css';
 
 export const operations = {
   pos: { path: '/punto-deventa', title: 'Punto de venta' },

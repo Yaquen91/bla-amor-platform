@@ -424,3 +424,112 @@
 .orders-shell .product-action-collage:hover:not(:disabled) {
   background: #d2eee8;
 }
+
+.catalog-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-block: 0.75rem;
+}
+
+.catalog-import-actions {
+  justify-content: space-between;
+}
+
+.orders-shell button.product-import-launch,
+.orders-shell button.product-import-confirm {
+  background: #2c6143;
+  border-color: #2c6143;
+  color: #fff;
+  font-weight: 650;
+}
+
+.orders-shell button.product-import-launch:hover:not(:disabled),
+.orders-shell button.product-import-confirm:hover:not(:disabled) {
+  background: #214c34;
+  border-color: #214c34;
+}
+
+.orders-shell button.product-import-confirm:disabled {
+  background: #edf1ee;
+  border-color: #d0dbd3;
+  color: #485d4e;
+}
+
+.product-import-dialog h2,
+.product-import-dialog h3 {
+  margin: 0;
+}
+
+.product-import-file {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  background: #f1f7f2;
+  border: 1px dashed #91ad99;
+  border-radius: 0.75rem;
+}
+
+.product-import-file-info {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.product-import-file-info small {
+  color: #485d4e;
+}
+
+.product-import-preview {
+  margin-block-start: 1rem;
+}
+
+.product-import-preview details {
+  border-bottom: 1px solid #e7dfe1;
+  padding-block: 0.55rem;
+}
+
+.product-import-preview ul {
+  max-height: 12rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.product-import-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-block: 0.65rem;
+}
+
+.product-import-totals div {
+  background: #f5f0f1;
+  border-radius: 0.65rem;
+  padding: 0.55rem;
+  overflow-wrap: anywhere;
+}
+
+.product-import-totals dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.product-import-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #e7dfe1;
+}
+
+.product-import-close {
+  order: -1;
+  margin-inline-end: auto;
+}

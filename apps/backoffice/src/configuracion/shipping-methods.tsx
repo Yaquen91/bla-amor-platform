@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import './shipping-methods.css';
+import '../compartido/shipping-methods.css';
 
 const types = ['Envío por moto', 'Envío por transporte'] as const;
 const zones = ['CABA', 'Zona 1', 'Zona 2', 'Zona 3'] as const;

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import './shipping-methods.css';
+import '../compartido/shipping-methods.css';
 
 const methods = ['Efectivo', 'Transferencia', 'Depósito bancario'] as const;
 type Method = (typeof methods)[number];

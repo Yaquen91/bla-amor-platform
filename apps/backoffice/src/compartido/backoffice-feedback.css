@@ -1,0 +1,32 @@
+.backoffice-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.backoffice-spinner {
+  box-sizing: border-box;
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  flex: none;
+  border: 0.12em solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: backoffice-spin 0.75s linear infinite;
+}
+@keyframes backoffice-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backoffice-spinner {
+    animation: none;
+  }
+}
+.backoffice-success {
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.55rem;
+  background: #edf5ed;
+  color: #205533;
+}

@@ -452,10 +452,6 @@ export function CollageEditor({
                         className="collage-info"
                         aria-label="Distribuciones según la cantidad de fotos"
                         aria-describedby="collage-layout-guide"
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape')
-                            event.currentTarget.blur();
-                        }}
                       >
                         ⓘ
                       </button>

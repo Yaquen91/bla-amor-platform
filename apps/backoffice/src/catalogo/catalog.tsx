@@ -1,7 +1,8 @@
+import { LoadingStatus } from '../compartido/backoffice-feedback';
 import { useEffect, useState, type FormEvent } from 'react';
-import './shipping-methods.css';
+import '../compartido/shipping-methods.css';
 
-import { ColorChip } from './color-chip';
+import { ColorChip } from '../compartido/color-chip';
 import { PatternUpload } from './pattern-upload';
 import {
   CatalogRequestError,
@@ -9,7 +10,7 @@ import {
   ProductManager,
   ProductEditPage,
   type Category,
-} from './product-manager';
+} from '../productos/product-manager';
 
 type Kind = 'size' | 'color' | 'pattern';
 
@@ -223,7 +224,7 @@ export function CatalogPage({ section }: { section: string }) {
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {!data ? (
-        busy && <p>Cargando catálogo…</p>
+        busy && <LoadingStatus>Cargando catálogo…</LoadingStatus>
       ) : kind ? (
         <>
           <form

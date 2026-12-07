@@ -1,3 +1,8 @@
+import { adminPath, navigateAdmin } from '../administracion/admin-routes';
+import { ProductImport } from './product-import';
+import { LoadingStatus } from '../compartido/backoffice-feedback';
+import { BackofficePagination } from '../compartido/backoffice-pagination';
+import { QuantityInput } from '../compartido/quantity-input';
 import { CollageEditor, type Collage } from './collage-editor';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
@@ -231,7 +236,9 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
           <ul>
             {blocked?.products?.map((product) => (
               <li key={product.code}>
-                <a href={'#editar-producto/' + product.id}>{product.name}</a>{' '}
+                <a href={adminPath('editar-producto/' + product.id)}>
+                  {product.name}
+                </a>{' '}
                 <span>· {product.code}</span>
               </li>
             ))}
@@ -243,7 +250,7 @@ export function CategoryPanel({ request, categories: initial }: Actions) {
             >
               Cerrar
             </button>
-            <a href="#productos">Ir a Todos los productos</a>
+            <a href={adminPath('productos')}>Ir a Todos los productos</a>
           </div>
         </dialog>
         {message && <p role="status">{message}</p>}
@@ -348,7 +355,7 @@ const productActionPaths = {
   delete: 'M3 6h18 M9 6V4h6v2 M6 6l1 14h10l1-14 M10 10v6 M14 10v6',
 };
 
-function ProductActionIcon({
+export function ProductActionIcon({
   name,
 }: {
   name: keyof typeof productActionPaths;
@@ -411,7 +418,6 @@ export function ProductManager({
   const [channel, setChannel] = useState('');
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
-  const [editing, setEditing] = useState<Product>();
   const [pending, setPending] = useState<{
     product: ProductSummary;
     archive: boolean;
@@ -455,30 +461,28 @@ export function ProductManager({
     }
   }
 
-  if (creating || editing)
+  if (creating)
     return (
       <ProductEditor
-        key={editing?.id ?? 'new'}
         request={request}
         categories={categories}
         attributes={attributes}
-        product={editing}
-        onDone={(saved) => {
-          if (creating) window.location.hash = 'productos';
-          else {
-            setEditing(undefined);
-            if (saved) {
-              setMessage('Producto actualizado.');
-              setRevision((value) => value + 1);
-            }
-          }
-        }}
+        onDone={() => navigateAdmin(adminPath('productos'))}
       />
     );
 
   return (
     <section className="orders-table catalog-card backoffice-block">
-      <a href="#nuevo-producto">Nuevo producto</a>
+      <div className="catalog-import-actions">
+        <a href={adminPath('nuevo-producto')}>Nuevo producto</a>
+        <ProductImport
+          request={request}
+          onImported={(notice) => {
+            setMessage(notice);
+            setRevision((value) => value + 1);
+          }}
+        />
+      </div>
       <div className="shipping-fields product-filters">
         <label>
           Buscar productos{' '}
@@ -570,7 +574,7 @@ export function ProductManager({
         </div>
       )}
       {!results ? (
-        <p>Cargando productos…</p>
+        <LoadingStatus>Cargando productos…</LoadingStatus>
       ) : results.total === 0 ? (
         <p>No hay productos para mostrar.</p>
       ) : (
@@ -650,10 +654,8 @@ export function ProductManager({
                           type="button"
                           disabled={busy || !!pending}
                           onClick={() =>
-                            void action(async () =>
-                              setEditing(
-                                await request<Product>('/products/' + row.id),
-                              ),
+                            navigateAdmin(
+                              adminPath('editar-producto/' + row.id),
                             )
                           }
                         >
@@ -710,30 +712,15 @@ export function ProductManager({
               </tbody>
             </table>
           </div>
-          <nav
-            className="shipping-form-actions"
-            aria-label="Paginación de productos"
-          >
-            <button
-              type="button"
-              disabled={results.page <= 1}
-              onClick={() => setPage(results.page - 1)}
-            >
-              Anterior
-            </button>
-            <span role="status">
-              {(results.page - 1) * pageSize + 1}–
-              {Math.min(results.page * pageSize, results.total)} de{' '}
-              {results.total}
-            </span>
-            <button
-              type="button"
-              disabled={results.page * pageSize >= results.total}
-              onClick={() => setPage(results.page + 1)}
-            >
-              Siguiente
-            </button>
-          </nav>
+          <BackofficePagination
+            page={results.page}
+            pageSize={pageSize}
+            total={results.total}
+            label="Paginación de productos"
+            singular="producto"
+            plural="productos"
+            onPage={setPage}
+          />
         </>
       )}
     </section>
@@ -762,7 +749,7 @@ export function ProductEditPage({
     };
   }, [id, request]);
   if (error) return <p role="alert">{error}</p>;
-  if (!product) return <p role="status">Cargando producto…</p>;
+  if (!product) return <LoadingStatus>Cargando producto…</LoadingStatus>;
   return (
     <ProductEditor
       product={product}
@@ -770,7 +757,7 @@ export function ProductEditPage({
       categories={categories}
       attributes={attributes}
       onDone={() => {
-        window.location.hash = 'productos';
+        navigateAdmin(adminPath('productos'));
       }}
     />
   );
@@ -923,8 +910,8 @@ function ProductEditor({
   if (!opts('size').length || !opts('color').length)
     return (
       <p>
-        Agregá primero un <a href="#talles">talle</a> y un{' '}
-        <a href="#colores">color</a>.
+        Agregá primero un <a href={adminPath('talles')}>talle</a> y un{' '}
+        <a href={adminPath('colores')}>color</a>.
       </p>
     );
   const selectedColors = opts('color').filter((item) =>
@@ -1112,8 +1099,7 @@ function ProductEditor({
                 </label>
                 <label>
                   Stock físico{' '}
-                  <input
-                    type="number"
+                  <QuantityInput
                     required
                     min={0}
                     max={1000000}

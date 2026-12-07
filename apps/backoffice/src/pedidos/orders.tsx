@@ -1,10 +1,22 @@
-import { CatalogPage } from './catalog';
-import { DeliveryFollowUp } from './delivery-follow-up';
-import { SiteSettings, initialSettings } from './site-settings';
-import { ShippingMethods, initialShippingMethods } from './shipping-methods';
-import { Customers, Staff } from './users';
+import {
+  adminPath,
+  adminSection,
+  followAdminLink,
+} from '../administracion/admin-routes';
+import { Reports } from '../reportes/reports';
+import { ReceiptSettings } from '../configuracion/receipt-settings';
+import { SalesSummary } from '../ventas/sales-summary';
+import { QuantityInput } from '../compartido/quantity-input';
+import { CatalogPage } from '../catalogo/catalog';
+import { DeliveryFollowUp } from '../ventas/delivery-follow-up';
+import { SiteSettings, initialSettings } from '../configuracion/site-settings';
+import {
+  ShippingMethods,
+  initialShippingMethods,
+} from '../configuracion/shipping-methods';
+import { Customers, Staff } from '../usuarios/users';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import './orders.css';
+import '../compartido/orders.css';
 import { OrderPrint, type PrintLine } from './order-print';
 
 type Payment = 'Transferencia' | 'Pago en local';
@@ -114,11 +126,14 @@ const navigationGroups = [
   },
 ];
 
-function sectionFromHash() {
-  const id = window.location.hash.slice(1);
+function sectionFromLocation() {
+  const id = adminSection(window.location);
   if (/^editar-producto\/[a-zA-Z0-9-]+$/.test(id))
     return 'Editar producto/' + id.split('/')[1];
+  if (id === 'reportes') return 'Reportes';
+  if (id === 'resumen-pos-tiktok') return 'Resumen POS & TikTok';
   if (id === 'seguimiento-de-cobros') return 'Seguimiento de cobros';
+  if (id === 'comandera') return 'Comandera';
   if (id === 'configuraciones') return 'Configuraciones';
   if (id === 'metodos-de-envio') return 'Métodos de envío';
   return (
@@ -147,7 +162,7 @@ export function Orders({
     order: Order;
     documentType: 'order' | 'shipping';
   } | null>(null);
-  const [section, setSection] = useState(sectionFromHash);
+  const [section, setSection] = useState(sectionFromLocation);
   const [sidebarOpen, setSidebarOpen] = useState(
     () => !window.matchMedia('(max-width: 650px)').matches,
   );
@@ -172,7 +187,7 @@ export function Orders({
 
   useEffect(() => {
     function syncSection() {
-      const next = sectionFromHash();
+      const next = sectionFromLocation();
       setSection(next);
       const group = navigationGroups.find(({ links }) =>
         links.some(({ label }) => label === next),
@@ -180,8 +195,8 @@ export function Orders({
       if (group)
         setExpandedGroups((current) => ({ ...current, [group.title]: true }));
     }
-    window.addEventListener('hashchange', syncSection);
-    return () => window.removeEventListener('hashchange', syncSection);
+    window.addEventListener('popstate', syncSection);
+    return () => window.removeEventListener('popstate', syncSection);
   }, []);
   const visible = orders.filter(({ id }) => String(id).includes(query.trim()));
 
@@ -252,7 +267,39 @@ export function Orders({
   }
 
   return (
-    <div className="orders-shell" data-sidebar-open={sidebarOpen}>
+    <div
+      className="orders-shell orders-with-sidebar"
+      onClick={followAdminLink}
+      data-sidebar-open={sidebarOpen}
+    >
+      {!sidebarOpen && (
+        <span className="orders-sidebar-rail" aria-hidden="true">
+          +
+        </span>
+      )}
+      <button
+        type="button"
+        className="orders-sidebar-toggle"
+        aria-expanded={sidebarOpen}
+        aria-controls="orders-sidebar"
+        aria-label={sidebarOpen ? 'Ocultar menú' : 'Mostrar menú'}
+        title={sidebarOpen ? 'Ocultar menú' : 'Mostrar menú'}
+        onClick={() => setSidebarOpen((open) => !open)}
+      >
+        <svg
+          aria-hidden="true"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      </button>
       <aside
         className="orders-sidebar"
         id="orders-sidebar"
@@ -263,13 +310,27 @@ export function Orders({
         </strong>
         <nav aria-label="Backoffice">
           <a
-            href="#pedidos"
+            href={adminPath('pedidos')}
             aria-current={section === 'Pedidos' ? 'page' : undefined}
           >
             Pedidos
           </a>
           <a
-            href="#seguimiento-de-cobros"
+            href={adminPath('reportes')}
+            aria-current={section === 'Reportes' ? 'page' : undefined}
+          >
+            Reportes
+          </a>
+          <a
+            href={adminPath('resumen-pos-tiktok')}
+            aria-current={
+              section === 'Resumen POS & TikTok' ? 'page' : undefined
+            }
+          >
+            Resumen POS &amp; TikTok
+          </a>
+          <a
+            href={adminPath('seguimiento-de-cobros')}
             aria-current={
               section === 'Seguimiento de cobros' ? 'page' : undefined
             }
@@ -311,7 +372,7 @@ export function Orders({
                     {links.map(({ label, id }) => (
                       <a
                         key={id}
-                        href={'#' + id}
+                        href={adminPath(id)}
                         aria-current={section === label ? 'page' : undefined}
                       >
                         {label}
@@ -323,13 +384,19 @@ export function Orders({
             );
           })}
           <a
-            href="#metodos-de-envio"
+            href={adminPath('metodos-de-envio')}
             aria-current={section === 'Métodos de envío' ? 'page' : undefined}
           >
             Métodos de envío
           </a>
           <a
-            href="#configuraciones"
+            href={adminPath('comandera')}
+            aria-current={section === 'Comandera' ? 'page' : undefined}
+          >
+            Comandera
+          </a>
+          <a
+            href={adminPath('configuraciones')}
             aria-current={section === 'Configuraciones' ? 'page' : undefined}
           >
             Configuraciones
@@ -338,15 +405,6 @@ export function Orders({
       </aside>
       <section className="orders-content">
         <header className="orders-header">
-          <button
-            type="button"
-            className="orders-sidebar-toggle"
-            aria-expanded={sidebarOpen}
-            aria-controls="orders-sidebar"
-            onClick={() => setSidebarOpen((open) => !open)}
-          >
-            {sidebarOpen ? 'Ocultar menú' : 'Mostrar menú'}
-          </button>
           <div>
             <h1>
               {section.startsWith('Editar producto/')
@@ -465,12 +523,18 @@ export function Orders({
             </div>
             {visible.length === 0 && <p>No hay pedidos que coincidan.</p>}
           </div>
+        ) : section === 'Reportes' ? (
+          <Reports />
+        ) : section === 'Resumen POS & TikTok' ? (
+          <SalesSummary />
         ) : section === 'Seguimiento de cobros' ? (
           <DeliveryFollowUp
             authorized={canAuthorizeDelivery}
             authorization={authorization}
             onAuthorize={setAuthorization}
           />
+        ) : section === 'Comandera' ? (
+          <ReceiptSettings />
         ) : section === 'Configuraciones' ? (
           <>
             <SiteSettings value={settings} onChange={setSettings} />
@@ -585,8 +649,7 @@ function OrderEditor({
           <p>Remera básica · Negro · Talle M</p>
           <label>
             Cantidad{' '}
-            <input
-              type="number"
+            <QuantityInput
               min="1"
               step="1"
               required

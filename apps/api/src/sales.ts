@@ -1,3 +1,4 @@
+import { reportRange, salesReport } from './sales-reports.js';
 import {
   BadRequestException,
   Body,
@@ -14,8 +15,17 @@ import { calculateReserve } from './catalog.js';
 import type { createDatabase } from './database.js';
 
 type Database = ReturnType<typeof createDatabase>;
-type Actor = { id: string; role: string; posStation: number | null };
-const include = { lines: true, payments: true } as const;
+type Actor = {
+  id: string;
+  email: string;
+  name?: string;
+  role: string;
+  posStation: number | null;
+};
+const include = {
+  lines: { include: { variant: { select: { productId: true } } } },
+  payments: true,
+} as const;
 
 function invalid(message: string): never {
   throw new BadRequestException(message);
@@ -39,6 +49,35 @@ export function createSalesController(
       return { db, user };
     }
 
+    @Get('print-settings')
+    async printSettings(@Headers('cookie') cookie: string) {
+      const { db: database } = await this.access(cookie, [
+        'pos',
+        'administrator',
+      ]);
+      const settings = await database.posPrintSettings.findUnique({
+        where: { id: 1 },
+      });
+      return { includeMatrix: settings?.includeMatrix ?? true };
+    }
+
+    @Post('print-settings')
+    async savePrintSettings(
+      @Headers('cookie') cookie: string,
+      @Headers('origin') origin: string,
+      @Body('includeMatrix') includeMatrix: unknown,
+    ) {
+      if (!origins.includes(origin)) throw new ForbiddenException();
+      const { db: database } = await this.access(cookie, ['administrator']);
+      if (typeof includeMatrix !== 'boolean')
+        invalid('Elegí si se incluye la matriz por defecto.');
+      const settings = await database.posPrintSettings.upsert({
+        where: { id: 1 },
+        create: { id: 1, includeMatrix },
+        update: { includeMatrix },
+      });
+      return { includeMatrix: settings.includeMatrix };
+    }
     @Get('catalog')
     async catalog(@Headers('cookie') cookie: string) {
       const { db: database, user } = await this.access(cookie, [
@@ -130,6 +169,209 @@ export function createSalesController(
       });
     }
 
+    @Get('reports')
+    async reports(
+      @Headers('cookie') cookie: string,
+      @Query() query: Record<string, unknown>,
+    ) {
+      const { db: database } = await this.access(cookie, ['administrator']);
+      const range = reportRange(query.from, query.to);
+      if (!range) invalid('Elegí un período válido de hasta 366 días.');
+      const channel =
+        query.channel === 'pos' || query.channel === 'tiktok'
+          ? query.channel
+          : undefined;
+      const station =
+        typeof query.station === 'string' && /^[1-4]$/.test(query.station)
+          ? Number(query.station)
+          : undefined;
+      const comparison =
+        query.compareFrom || query.compareTo
+          ? reportRange(query.compareFrom, query.compareTo)
+          : undefined;
+      if ((query.compareFrom || query.compareTo) && !comparison)
+        invalid('Revisá las fechas del período de comparación.');
+      const current = await salesReport(database, range, channel, station);
+      const previous = comparison
+        ? await salesReport(database, comparison, channel, station)
+        : undefined;
+      return {
+        current,
+        comparison: previous && {
+          totals: previous.totals,
+          from: previous.from,
+          to: previous.to,
+        },
+      };
+    }
+    @Get('summary')
+    async summary(
+      @Headers('cookie') cookie: string,
+      @Query() query: Record<string, unknown>,
+    ) {
+      const { db: database } = await this.access(cookie, ['administrator']);
+      const text = (name: string) =>
+        typeof query[name] === 'string' ? query[name].trim() : '';
+      const date = (name: string, exclusive: boolean) => {
+        const day = text(name);
+        if (!day) return undefined;
+        const value = new Date(day + 'T00:00:00-03:00');
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+          !Number.isFinite(+value) ||
+          value.toISOString().slice(0, 10) !== day
+        )
+          invalid('Fecha inválida.');
+        if (exclusive) value.setUTCDate(value.getUTCDate() + 1);
+        return value;
+      };
+      const since = date('from', false);
+      const until = date('to', true);
+      if (since && until && since >= until)
+        invalid('Revisá el rango de fechas.');
+      const channel = text('channel');
+      const status = text('status');
+      const deliveryStatus = text('delivery');
+      const ticket = text('ticket').replace(/^#\s*/, '');
+      const station = text('station');
+      const seller = text('seller').slice(0, 100);
+      const where = {
+        ...(channel && { channel }),
+        ...(status && { status }),
+        ...(deliveryStatus && { deliveryStatus }),
+        ...(ticket && {
+          id:
+            /^\d+$/.test(ticket) && Number(ticket) <= 2147483647
+              ? Number(ticket)
+              : -1,
+        }),
+        ...(station && {
+          station: /^[1-4]$/.test(station) ? Number(station) : -1,
+        }),
+        ...(seller && {
+          seller: { contains: seller, mode: 'insensitive' as const },
+        }),
+        ...((since || until) && { createdAt: { gte: since, lt: until } }),
+      };
+      const requested = Number(text('page') || '1');
+      return database.$transaction(
+        async (tx) => {
+          const total = await tx.posSale.count({ where });
+          const page = Number.isSafeInteger(requested)
+            ? Math.max(1, Math.min(requested, Math.ceil(total / 25)))
+            : 1;
+          const sales = await tx.posSale.findMany({
+            where,
+            orderBy: { id: 'desc' },
+            skip: (page - 1) * 25,
+            take: 25,
+            select: {
+              id: true,
+              station: true,
+              channel: true,
+              seller: true,
+              customerName: true,
+              status: true,
+              deliveryStatus: true,
+              totalCents: true,
+              createdAt: true,
+              payments: { select: { cents: true } },
+            },
+          });
+          const collected = await tx.posPayment.aggregate({
+            where: { sale: { AND: [where, { status: { not: 'cancelled' } }] } },
+            _sum: { cents: true },
+          });
+          return {
+            total,
+            page,
+            sales,
+            collectedCents: collected._sum.cents ?? 0,
+          };
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
+    }
+    @Get('summary/:id')
+    async saleDetail(
+      @Headers('cookie') cookie: string,
+      @Param('id') raw: string,
+    ) {
+      const { db: database } = await this.access(cookie, ['administrator']);
+      const id = Number(raw);
+      if (!Number.isInteger(id) || id < 1 || id > 2147483647)
+        invalid('Ticket inválido.');
+      return (
+        (await database.posSale.findUnique({
+          where: { id },
+          include: {
+            ...include,
+            revisions: { orderBy: { createdAt: 'asc' } },
+          },
+        })) ?? invalid('Ticket inexistente.')
+      );
+    }
+    @Get(['control-queue', 'cashier-queue'])
+    async controlQueue(
+      @Headers('cookie') cookie: string,
+      @Query('page') rawPage = '1',
+      @Query('ticket') rawTicket = '',
+      @Query('delivery') delivery = '',
+    ) {
+      const { db: database, user } = await this.access(cookie, [
+        'control',
+        'cashier',
+      ]);
+      const requested = Number(rawPage);
+      const ticket =
+        typeof rawTicket === 'string'
+          ? rawTicket.trim().replace(/^#\s*/, '')
+          : '';
+      const id = Number(ticket);
+      const where = {
+        status:
+          user.role === 'control' && delivery
+            ? 'paid'
+            : user.role === 'control'
+              ? 'reserved'
+              : 'controlled',
+        ...(user.role === 'control' &&
+          delivery && {
+            channel: 'pos',
+            deliveryStatus: delivery === 'hold' ? 'hold' : 'ready_handover',
+          }),
+        ...(rawTicket && {
+          id:
+            /^\d+$/.test(ticket) && Number.isInteger(id) && id <= 2147483647
+              ? id
+              : -1,
+        }),
+      };
+      return database.$transaction(
+        async (tx) => {
+          const total = await tx.posSale.count({ where });
+          const lastPage = Math.max(1, Math.ceil(total / 25));
+          const page = Number.isSafeInteger(requested)
+            ? Math.min(lastPage, Math.max(1, requested))
+            : 1;
+          const sales = await tx.posSale.findMany({
+            where,
+            include: {
+              ...include,
+              revisions:
+                user.role === 'cashier' || delivery
+                  ? { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }
+                  : false,
+            },
+            orderBy: { id: 'desc' },
+            skip: (page - 1) * 25,
+            take: 25,
+          });
+          return { sales, total, page };
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
+    }
     @Get('sales')
     async list(@Headers('cookie') cookie: string) {
       const { db: database, user } = await this.access(cookie, [
@@ -137,17 +379,31 @@ export function createSalesController(
         'control',
         'cashier',
       ]);
-      const where =
-        user.role === 'pos'
-          ? { station: user.posStation ?? -1 }
-          : {
-              status: {
-                in:
-                  user.role === 'control'
-                    ? ['reserved']
-                    : ['controlled', 'paid'],
-              },
-            };
+      if (user.role === 'pos') {
+        const station = user.posStation ?? -1;
+        const [pendingTransfers, recent] = await database.$transaction(
+          [
+            database.posSale.findMany({
+              where: { station, status: 'awaiting_transfer' },
+              include,
+              orderBy: { id: 'desc' },
+            }),
+            database.posSale.findMany({
+              where: { station, status: { not: 'awaiting_transfer' } },
+              include,
+              orderBy: { id: 'desc' },
+              take: 100,
+            }),
+          ],
+          { isolationLevel: 'RepeatableRead' },
+        );
+        return [...pendingTransfers, ...recent].sort(
+          (left, right) => right.id - left.id,
+        );
+      }
+      const where = {
+        status: user.role === 'control' ? 'reserved' : 'controlled',
+      };
       return database.posSale.findMany({
         where,
         include,
@@ -156,6 +412,35 @@ export function createSalesController(
       });
     }
 
+    @Get('sales/:id/print')
+    async printableSale(
+      @Headers('cookie') cookie: string,
+      @Param('id') raw: string,
+    ) {
+      const { db: database, user } = await this.access(cookie, ['pos']);
+      const id = Number(raw);
+      if (!Number.isInteger(id) || id < 1 || id > 2147483647)
+        invalid('Ticket inválido.');
+      const sale = await database.posSale.findFirst({
+        where: { id, station: user.posStation ?? -1 },
+        include: {
+          ...include,
+          revisions: {
+            where: { action: 'resolve-difference' },
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      });
+      if (
+        !sale ||
+        ['awaiting_transfer', 'cancelled', 'discrepancy'].includes(sale.status)
+      ) {
+        invalid(
+          'El ticket no está disponible para imprimir en su estado actual.',
+        );
+      }
+      return sale;
+    }
     @Post('sales')
     async create(
       @Headers('cookie') cookie: string,
@@ -163,6 +448,7 @@ export function createSalesController(
       @Body()
       body: {
         requestId?: string;
+        channel?: string;
         seller?: string;
         customerId?: string;
         customer?: {
@@ -180,6 +466,9 @@ export function createSalesController(
         user.posStation ??
         invalid('Esta cuenta no tiene un punto de venta asignado.');
       const seller = typeof body.seller === 'string' ? body.seller.trim() : '';
+      const channel = body.channel ?? 'pos';
+      if (channel !== 'pos' && channel !== 'tiktok')
+        invalid('Canal de venta inválido.');
       const requestId = body.requestId;
       const lines = body.lines;
       if (
@@ -301,6 +590,9 @@ export function createSalesController(
           data: {
             requestId,
             actorId: user.id,
+            issuerEmail: user.email,
+            channel,
+            status: channel === 'tiktok' ? 'awaiting_transfer' : 'reserved',
             station,
             seller,
             customerId: customer?.id,
@@ -335,6 +627,95 @@ export function createSalesController(
       });
     }
 
+    @Post('deliveries')
+    async updateDeliveries(
+      @Headers('cookie') cookie: string,
+      @Headers('origin') origin: string,
+      @Body()
+      body: {
+        ids?: number[];
+        status?: string;
+        note?: string;
+        effectiveAt?: string;
+      },
+    ) {
+      if (!origins.includes(origin)) throw new ForbiddenException();
+      const { db: database, user } = await this.access(cookie, [
+        'control',
+        'administrator',
+      ]);
+      const { ids, status } = body;
+      const note = typeof body.note === 'string' ? body.note.trim() : '';
+      if (
+        !Array.isArray(ids) ||
+        !ids.length ||
+        ids.length > 25 ||
+        ids.some((id) => !Number.isInteger(id) || id < 1 || id > 2147483647) ||
+        new Set(ids).size !== ids.length ||
+        note.length > 500 ||
+        typeof status !== 'string'
+      ) {
+        invalid('Revisá los tickets y el estado de entrega.');
+      }
+      const effective = body.effectiveAt
+        ? new Date(body.effectiveAt)
+        : undefined;
+      if (
+        effective &&
+        (user.role !== 'administrator' ||
+          !Number.isFinite(+effective) ||
+          +effective > Date.now())
+      ) {
+        invalid('Ingresá una fecha de salida válida.');
+      }
+      const transitions: Record<string, string[]> =
+        user.role === 'control'
+          ? { ready_handover: ['hold', 'delivered'], hold: ['delivered'] }
+          : {
+              preparing: ['ready_pickup', 'ready_dispatch'],
+              ready_pickup: ['picked_up'],
+              ready_dispatch: ['dispatched'],
+            };
+      return database.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(98342)`;
+        const sales = await tx.posSale.findMany({ where: { id: { in: ids } } });
+        const changed: number[] = [];
+        const skipped: number[] = [];
+        for (const id of ids) {
+          const sale = sales.find((entry) => entry.id === id);
+          const before = sale?.deliveryStatus;
+          if (
+            !sale ||
+            sale.status !== 'paid' ||
+            !before ||
+            sale.channel !== (user.role === 'control' ? 'pos' : 'tiktok') ||
+            !Object.hasOwn(transitions, before) ||
+            !transitions[before]?.includes(status) ||
+            (effective && +effective < +sale.createdAt)
+          ) {
+            skipped.push(id);
+            continue;
+          }
+          await tx.posSale.update({
+            where: { id },
+            data: { deliveryStatus: status },
+          });
+          await tx.posSaleRevision.create({
+            data: {
+              saleId: id,
+              actorId: user.id,
+              actorName: user.name || user.email,
+              action: 'delivery:' + before + ':' + status,
+              reason: note,
+              changes: [],
+              effectiveAt: effective,
+            },
+          });
+          changed.push(id);
+        }
+        return { changed, skipped };
+      });
+    }
     @Post('sales/:id')
     async transition(
       @Headers('cookie') cookie: string,
@@ -343,6 +724,8 @@ export function createSalesController(
       @Body()
       body: {
         action: string;
+        reason?: string;
+        quantities?: { lineId: string; quantity: number }[];
         checked?: string[];
         paymentId?: string;
         method?: string;
@@ -356,6 +739,7 @@ export function createSalesController(
         'pos',
         'control',
         'cashier',
+        'administrator',
       ]);
       const id = Number(raw);
       if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647)
@@ -386,6 +770,180 @@ export function createSalesController(
             });
           }
         };
+        const stationOwner =
+          user.role === 'pos' && sale.station === user.posStation;
+        if (
+          body.action === 'verify-transfer' &&
+          stationOwner &&
+          sale.channel === 'tiktok'
+        ) {
+          if (
+            sale.payments.some(({ id }) => id === 'tiktok-transfer-' + sale.id)
+          )
+            return sale;
+          if (sale.status !== 'awaiting_transfer' || body.verified !== true)
+            invalid(
+              'Confirmá la acreditación de la transferencia por el total de la reserva.',
+            );
+          await tx.posPayment.create({
+            data: {
+              id: 'tiktok-transfer-' + sale.id,
+              saleId: id,
+              actorId: user.id,
+              method: 'Transferencia',
+              cents: sale.totalCents,
+              reference:
+                typeof body.reference === 'string'
+                  ? body.reference.trim().slice(0, 120) || null
+                  : null,
+            },
+          });
+          return tx.posSale.update({
+            where: { id },
+            data: { status: 'reserved' },
+            include,
+          });
+        }
+        if (
+          body.action === 'finalize-prepaid' &&
+          user.role === 'cashier' &&
+          sale.channel === 'tiktok'
+        ) {
+          if (sale.status === 'paid' || sale.status === 'collected')
+            return sale;
+          if (
+            sale.status !== 'controlled' ||
+            sale.payments.reduce((sum, payment) => sum + payment.cents, 0) !==
+              sale.totalCents
+          ) {
+            invalid('El ticket debe estar controlado y pagado por completo.');
+          }
+          await adjust(true);
+          return tx.posSale.update({
+            where: { id },
+            data: { status: 'paid', deliveryStatus: 'preparing' },
+            include,
+          });
+        }
+        if (
+          body.action === 'report-difference' ||
+          body.action === 'resolve-difference'
+        ) {
+          const reporting = body.action === 'report-difference';
+          if (
+            reporting
+              ? user.role !== 'control' || sale.status !== 'reserved'
+              : user.role !== 'administrator' || sale.status !== 'discrepancy'
+          ) {
+            throw new ForbiddenException(
+              'La acción no está disponible para este ticket.',
+            );
+          }
+          const reason =
+            typeof body.reason === 'string' ? body.reason.trim() : '';
+          if (!reason || reason.length > 500)
+            invalid('Ingresá un motivo de hasta 500 caracteres.');
+          const changes: {
+            sku: string;
+            product: string;
+            from: number;
+            to: number;
+          }[] = [];
+          let totalCents = sale.totalCents;
+          if (!reporting) {
+            const quantities = body.quantities;
+            if (
+              !Array.isArray(quantities) ||
+              quantities.length !== sale.lines.length ||
+              quantities.some(
+                (row) =>
+                  !row ||
+                  typeof row.lineId !== 'string' ||
+                  !Number.isInteger(row.quantity) ||
+                  row.quantity < 0 ||
+                  row.quantity > 10000,
+              ) ||
+              new Set(quantities.map(({ lineId }) => lineId)).size !==
+                sale.lines.length
+            )
+              invalid('Revisá las cantidades.');
+            const edited = sale.lines.map((line) => ({
+              line,
+              quantity:
+                quantities.find(({ lineId }) => lineId === line.id)?.quantity ??
+                invalid('Variante inválida.'),
+            }));
+            totalCents = edited.reduce(
+              (sum, { line, quantity }) => sum + line.unitCents * quantity,
+              0,
+            );
+            if (totalCents < 1 || totalCents > 2147483647)
+              invalid(
+                'El ticket debe conservar al menos una prenda y un total válido.',
+              );
+            if (sale.payments.length && totalCents !== sale.totalCents)
+              invalid(
+                'La venta ya tiene un pago. Para cambiar el total, primero debe resolverse la diferencia de dinero.',
+              );
+            for (const { line, quantity } of edited) {
+              const delta = quantity - line.quantity;
+              if (!delta) continue;
+              const variant = await tx.catalogVariant.findUniqueOrThrow({
+                where: { id: line.variantId },
+              });
+              if (
+                delta >
+                variant.counted - variant.reserve - variant.posReserved
+              )
+                invalid('Stock insuficiente para ' + line.product + '.');
+              await tx.catalogVariant.update({
+                where: { id: line.variantId },
+                data: { posReserved: { increment: delta } },
+              });
+              if (quantity)
+                await tx.posLine.update({
+                  where: { id: line.id },
+                  data: { quantity },
+                });
+              else await tx.posLine.delete({ where: { id: line.id } });
+              await tx.inventoryMovement.create({
+                data: {
+                  variantId: line.variantId,
+                  saleId: id,
+                  actorId: user.id,
+                  action: 'pos-correction',
+                  physicalDelta: 0,
+                  reservedDelta: delta,
+                  note: reason,
+                },
+              });
+              changes.push({
+                sku: line.sku,
+                product: line.product,
+                from: line.quantity,
+                to: quantity,
+              });
+            }
+          }
+          await tx.posSaleRevision.create({
+            data: {
+              saleId: id,
+              actorId: user.id,
+              actorName: user.name || user.email,
+              action: body.action,
+              reason,
+              changes,
+            },
+          });
+          return tx.posSale.update({
+            where: { id },
+            data: {
+              status: reporting ? 'discrepancy' : 'reserved',
+              totalCents,
+            },
+            include,
+          });
+        }
         let status = sale.status;
         if (
           body.action === 'control' &&
@@ -404,6 +962,10 @@ export function createSalesController(
           });
         }
         if (body.action === 'pay' && user.role === 'cashier') {
+          if (sale.channel === 'tiktok')
+            invalid(
+              'La transferencia se verifica desde el puesto que hizo la reserva.',
+            );
           if (
             typeof body.paymentId !== 'string' ||
             !body.paymentId ||
@@ -449,20 +1011,9 @@ export function createSalesController(
             status = 'paid';
           }
         } else if (
-          body.action === 'collect' &&
-          user.role === 'cashier' &&
-          status === 'paid'
-        ) {
-          return tx.posSale.update({
-            where: { id },
-            data: { status: 'collected', collectedBy: user.id },
-            include,
-          });
-        } else if (
           body.action === 'cancel' &&
-          ((user.role === 'pos' &&
-            sale.station === user.posStation &&
-            status === 'reserved') ||
+          ((stationOwner &&
+            ['reserved', 'awaiting_transfer'].includes(status)) ||
             (user.role === 'cashier' && status === 'controlled'))
         ) {
           if (sale.payments.length)
@@ -476,7 +1027,14 @@ export function createSalesController(
             'Esta acción no está disponible para el ticket.',
           );
         }
-        return tx.posSale.update({ where: { id }, data: { status }, include });
+        return tx.posSale.update({
+          where: { id },
+          data: {
+            status,
+            ...(status === 'paid' && { deliveryStatus: 'ready_handover' }),
+          },
+          include,
+        });
       });
     }
   }

@@ -1,0 +1,64 @@
+.backoffice-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block-start: 0.65rem;
+}
+.orders-shell .backoffice-pagination-count {
+  margin: 0;
+  color: #61575a;
+  font-size: 0.875rem;
+}
+.backoffice-pagination nav,
+.backoffice-pagination nav > span {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+}
+.orders-shell .backoffice-pagination nav button {
+  display: inline-grid;
+  min-width: 44px;
+  min-height: 44px;
+  place-items: center;
+  padding: 0 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: #44393d;
+  font:
+    600 0.9rem system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+.orders-shell .backoffice-pagination nav button:hover {
+  background: #f6eef1;
+}
+.orders-shell .backoffice-pagination nav button[aria-current='page'] {
+  color: #a60026;
+  background: #f8e8ec;
+  cursor: default;
+}
+.orders-shell .backoffice-pagination nav button:focus-visible {
+  outline: 2px solid #a60026;
+  outline-offset: -2px;
+}
+.backoffice-pagination nav button > span {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.backoffice-pagination-gap {
+  color: #61575a;
+}
+@media (max-width: 650px) {
+  .backoffice-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .backoffice-pagination nav > .backoffice-pagination-edge,
+  .backoffice-pagination-gap {
+    display: none;
+  }
+}

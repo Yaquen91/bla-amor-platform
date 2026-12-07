@@ -13,6 +13,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { importProducts } from './catalog-import.js';
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
 
@@ -581,6 +582,19 @@ export function createCatalogController(
         await tx.catalogProduct.delete({ where: { id } });
         return { deleted: true };
       });
+    }
+
+    @Post('products/import/:mode')
+    async importWorkbook(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Param('mode') mode: string,
+      @Body() body: unknown,
+    ) {
+      const { db } = await access(cookie, origin ?? '');
+      if (mode !== 'preview' && mode !== 'commit')
+        throw new NotFoundException();
+      return importProducts(db, body, mode === 'commit', calculateReserve);
     }
 
     @Post('products')
