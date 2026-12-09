@@ -126,6 +126,7 @@ function collageRecipe(value: unknown) {
     return {
       text: string(item.text, max, false),
       textSize: integer(item.textSize ?? 100, 60, 160),
+      lines: integer(item.lines ?? 1, 1, 2),
       x: coordinate(item.x),
       y: coordinate(item.y),
     };

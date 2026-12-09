@@ -156,10 +156,14 @@
   font-size: clamp(0.65rem, 3.8cqw, 1.2rem);
   font-weight: 700;
   text-align: center;
-  overflow-wrap: anywhere;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: move;
   touch-action: none;
   user-select: none;
+}
+.collage-caption > span {
+  display: block;
 }
 @media (max-width: 650px) {
   .collage-editor {

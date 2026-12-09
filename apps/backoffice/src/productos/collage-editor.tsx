@@ -6,6 +6,7 @@ export type CollageLabel = {
   x: number;
   y: number;
   textSize?: number;
+  lines?: 1 | 2;
 };
 type Panel = {
   src: string;
@@ -154,14 +155,52 @@ function PanelImage({
   );
 }
 
+function captionLayout(
+  ctx: CanvasRenderingContext2D,
+  label: CollageLabel,
+  baseSize: number,
+  maxWidth: number,
+) {
+  const text = label.text.trim();
+  let rows = [text];
+  if (label.lines === 2 && text.length > 1) {
+    const spaces = Array.from(text.matchAll(/\s+/g));
+    const middle = text.length / 2;
+    const split =
+      spaces.reduce<number | undefined>(
+        (best, match) =>
+          best === undefined ||
+          Math.abs(match.index - middle) < Math.abs(best - middle)
+            ? match.index
+            : best,
+        undefined,
+      ) ?? Math.ceil(middle);
+    rows = [text.slice(0, split).trimEnd(), text.slice(split).trimStart()];
+  }
+  const desired = (baseSize * (label.textSize ?? 100)) / 100;
+  ctx.font = '700 ' + desired + 'px system-ui';
+  const measured = Math.max(...rows.map((row) => ctx.measureText(row).width));
+  const size = desired * Math.min(1, maxWidth / (measured + desired * 0.7));
+  return {
+    rows,
+    size,
+    width: (measured / desired + 0.7) * size,
+    height: (rows.length * 1.2 + 0.3) * size,
+  };
+}
+
+const captionMeasure = document.createElement('canvas').getContext('2d')!;
+
 function Label({
   label,
   region,
   change,
+  heading = false,
 }: {
   label: CollageLabel;
   region: Box;
   change: (value: CollageLabel) => void;
+  heading?: boolean;
 }) {
   const drag = useRef<
     { x: number; y: number; region: DOMRect; id: number } | undefined
@@ -180,17 +219,20 @@ function Label({
       id: event.pointerId,
     };
   }
+  const layout = captionLayout(
+    captionMeasure,
+    label,
+    heading ? 46 : 38,
+    region.w * 1000 - 12,
+  );
   return (
     <span
       className="collage-caption"
       style={{
         left: 100 * (region.x + region.w * label.x) + '%',
         top: 100 * (region.y + region.h * label.y) + '%',
-        maxWidth: region.w * 96 + '%',
-        fontSize:
-          'calc(clamp(.65rem, 3.8cqw, 1.2rem) * ' +
-          (label.textSize ?? 100) / 100 +
-          ')',
+        width: layout.width / 10 + '%',
+        fontSize: layout.size / 10 + 'cqw',
         transform:
           'translate(' + -label.x * 100 + '%, ' + -label.y * 100 + '%)',
       }}
@@ -216,7 +258,9 @@ function Label({
         drag.current = undefined;
       }}
     >
-      {label.text}
+      {layout.rows.map((row, index) => (
+        <span key={index}>{row}</span>
+      ))}
     </span>
   );
 }
@@ -582,6 +626,25 @@ export function CollageEditor({
                 />
               </label>
               {current.label.text && (
+                <label className="collage-control-field">
+                  Líneas de la etiqueta
+                  <select
+                    value={current.label.lines ?? 1}
+                    onChange={(event) =>
+                      update(selected, {
+                        label: {
+                          ...current.label,
+                          lines: event.target.value === '2' ? 2 : 1,
+                        },
+                      })
+                    }
+                  >
+                    <option value={1}>1 línea</option>
+                    <option value={2}>2 líneas</option>
+                  </select>
+                </label>
+              )}
+              {current.label.text && (
                 <TextSize
                   label="Tamaño de la etiqueta"
                   value={current.label.textSize}
@@ -656,26 +719,28 @@ export function CollageEditor({
                 la mueven dentro del panel.
               </p>
               <label className="collage-control-field">
-                Posición de izquierda a derecha{' '}
+                Posición de izquierda a derecha · {Math.round(current.x * 100)}%
                 <input
                   type="range"
                   min={0}
                   max={1}
                   step={0.01}
                   value={current.x}
+                  aria-valuetext={Math.round(current.x * 100) + '%'}
                   onChange={(event) =>
                     update(selected, { x: event.target.valueAsNumber })
                   }
                 />
               </label>
               <label className="collage-control-field">
-                Posición de arriba hacia abajo{' '}
+                Posición de arriba hacia abajo · {Math.round(current.y * 100)}%
                 <input
                   type="range"
                   min={0}
                   max={1}
                   step={0.01}
                   value={current.y}
+                  aria-valuetext={Math.round(current.y * 100) + '%'}
                   onChange={(event) =>
                     update(selected, { y: event.target.valueAsNumber })
                   }
@@ -788,6 +853,7 @@ export function CollageEditor({
                 {title.text && (
                   <Label
                     region={{ x: 0, y: 0, w: 1, h: 1 }}
+                    heading
                     label={title}
                     change={setTitle}
                   />
@@ -858,16 +924,14 @@ async function renderCollage(template: Template, collage: Collage) {
     ctx.fillRect(0, 0, width, height);
     const gap = width * 0.006;
     function label(value: CollageLabel, box: Box, baseSize: number) {
-      const size = (baseSize * (value.textSize ?? 100)) / 100;
-      const text = value.text.trim();
-      if (!ctx || !text) return;
+      if (!ctx || !value.text.trim()) return;
+      const {
+        rows,
+        size,
+        width: w,
+        height: h,
+      } = captionLayout(ctx, value, baseSize, box.w - 2 * gap);
       ctx.font = '700 ' + size + 'px system-ui';
-      const padding = size * 0.34;
-      const w = Math.min(
-        ctx.measureText(text).width + padding * 2,
-        box.w - 2 * gap,
-      );
-      const h = size * 1.5;
       const x = box.x + gap + (box.w - w - 2 * gap) * value.x;
       const y = box.y + gap + (box.h - h - 2 * gap) * value.y;
       ctx.fillStyle = '#fff';
@@ -877,7 +941,9 @@ async function renderCollage(template: Template, collage: Collage) {
       ctx.fillStyle = '#211d1e';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, x + w / 2, y + h / 2, w - padding);
+      rows.forEach((row, index) =>
+        ctx.fillText(row, x + w / 2, y + size * (0.75 + index * 1.2)),
+      );
     }
     const boxes = template.boxes.map((box) => ({
       x: box.x * width,

@@ -203,6 +203,8 @@
 }
 
 .product-photo {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   align-content: start;
   gap: 0.5rem;
@@ -342,6 +344,29 @@
 
 .pattern-result img {
   border-radius: 6px;
+}
+
+.product-photo select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #81797c;
+  border-radius: 7px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+
+.orders-shell .product-photo-actions .product-cover-button {
+  width: 100%;
+  min-height: calc(2.7em + 14px);
+  line-height: 1.35;
+}
+
+.product-photo-actions {
+  flex-wrap: wrap;
 }
 
 .product-photo-color {

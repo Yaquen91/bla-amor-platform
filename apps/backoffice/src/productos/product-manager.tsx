@@ -4,7 +4,13 @@ import { LoadingStatus } from '../compartido/backoffice-feedback';
 import { BackofficePagination } from '../compartido/backoffice-pagination';
 import { QuantityInput } from '../compartido/quantity-input';
 import { CollageEditor, type Collage } from './collage-editor';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 
 type Request = <T>(
   path?: string,
@@ -413,6 +419,7 @@ export function ProductManager({
   creating,
 }: Actions & { attributes: Attribute[]; creating: boolean }) {
   const [results, setResults] = useState<ProductPage>();
+  const [listFailed, setListFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [channel, setChannel] = useState('');
@@ -429,6 +436,7 @@ export function ProductManager({
     if (creating) return;
     let current = true;
     const timer = window.setTimeout(() => {
+      setListFailed(false);
       const params = new URLSearchParams({
         q: search,
         category,
@@ -439,8 +447,8 @@ export function ProductManager({
         .then((next) => {
           if (current) setResults(next);
         })
-        .catch((failure: unknown) => {
-          if (current) setError(errorText(failure));
+        .catch(() => {
+          if (current) setListFailed(true);
         });
     }, 160);
     return () => {
@@ -573,8 +581,19 @@ export function ProductManager({
           </div>
         </div>
       )}
+      {listFailed && (
+        <div role="alert">
+          <p>No se pudo cargar el catálogo.</p>
+          <button
+            type="button"
+            onClick={() => setRevision((value) => value + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
       {!results ? (
-        <LoadingStatus>Cargando productos…</LoadingStatus>
+        !listFailed && <LoadingStatus>Cargando productos…</LoadingStatus>
       ) : results.total === 0 ? (
         <p>No hay productos para mostrar.</p>
       ) : (
@@ -734,6 +753,9 @@ export function ProductEditPage({
   id,
 }: Actions & { attributes: Attribute[]; id: string }) {
   const [product, setProduct] = useState<Product>();
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [id]);
   const [error, setError] = useState('');
   useEffect(() => {
     let current = true;

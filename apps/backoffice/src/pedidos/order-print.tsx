@@ -15,6 +15,7 @@ interface Props {
   documentType: 'order' | 'shipping';
   date: string;
   payment: string;
+  orderStatus: string;
   shipping: string;
   lines: PrintLine[];
   close: () => void;
@@ -43,6 +44,7 @@ export function OrderPrint({
   documentType,
   date,
   payment,
+  orderStatus,
   shipping,
   lines,
   close,
@@ -86,6 +88,9 @@ export function OrderPrint({
             {title} #{id}
           </h1>
           <p>{date} · Datos de prueba</p>
+          <p>
+            <strong>{orderStatus}</strong>
+          </p>
         </header>
         <section>
           <h2>

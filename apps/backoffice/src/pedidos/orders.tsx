@@ -19,11 +19,23 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../compartido/orders.css';
 import { OrderPrint, type PrintLine } from './order-print';
 
+type OrderState =
+  'pending' | 'preparing' | 'ready' | 'collected' | 'dispatched' | 'cancelled';
+const orderLabels: Record<OrderState, string> = {
+  pending: 'Pendiente de pago',
+  preparing: 'En preparación',
+  ready: 'Listo para retirar',
+  collected: 'Retirado',
+  dispatched: 'Despachado',
+  cancelled: 'Cancelado',
+};
+
 type Payment = 'Transferencia' | 'Pago en local';
 
 interface Order {
   id: number;
   reviewed: boolean;
+  state: OrderState;
   createdAt: string;
   shipping: 'Envío por moto' | 'El cliente retira en el local';
   payment: Payment;
@@ -35,6 +47,7 @@ const initialOrders: Order[] = [
   {
     id: 1044,
     reviewed: false,
+    state: 'pending',
     createdAt: '2026-12-04T19:33:00Z',
     shipping: 'Envío por moto',
     payment: 'Transferencia',
@@ -44,6 +57,7 @@ const initialOrders: Order[] = [
   {
     id: 1042,
     reviewed: true,
+    state: 'pending',
     createdAt: '2026-12-04T19:29:00Z',
     shipping: 'El cliente retira en el local',
     payment: 'Transferencia',
@@ -211,6 +225,32 @@ export function Orders({
     setSelected(order);
   }
 
+  function changeOrderState(next: OrderState) {
+    if (!selected) return;
+    const at = new Date().toISOString();
+    setOrders((current) =>
+      current.map((order) =>
+        order.id === selected.id
+          ? {
+              ...order,
+              state: next,
+              history: [
+                {
+                  at,
+                  actor,
+                  change: orderLabels[next],
+                  reason: next === 'cancelled' ? 'Pago no acreditado' : '',
+                },
+                ...order.history,
+              ],
+            }
+          : order,
+      ),
+    );
+    setStatus(`Pedido #${selected.id} · ${orderLabels[next]}`);
+    setSelected(null);
+  }
+
   function update(payment: Payment, units: number, reason: string) {
     if (!selected) return;
     const difference = [
@@ -250,6 +290,7 @@ export function Orders({
         documentType={printing.documentType}
         date={orderDate.format(new Date(printing.order.createdAt))}
         payment={printing.order.payment}
+        orderStatus={orderLabels[printing.order.state]}
         shipping={printing.order.shipping}
         lines={[
           {
@@ -441,6 +482,7 @@ export function Orders({
                     <th scope="col">Pedido</th>
                     <th scope="col">Fecha y hora</th>
                     <th scope="col">Método de pago</th>
+                    <th scope="col">Estado</th>
                     <th scope="col">Método de envío</th>
                     <th scope="col">Total</th>
                   </tr>
@@ -512,6 +554,7 @@ export function Orders({
                         </time>
                       </td>
                       <td>{order.payment}</td>
+                      <td>{orderLabels[order.state]}</td>
                       <td>{order.shipping}</td>
                       <td>
                         {money.format(order.units * unitPrice + extraTotal)}
@@ -558,6 +601,7 @@ export function Orders({
           order={selected}
           close={() => setSelected(null)}
           save={update}
+          changeState={changeOrderState}
         />
       )}
     </div>
@@ -568,15 +612,19 @@ function OrderEditor({
   order,
   close,
   save,
+  changeState,
 }: {
   order: Order;
   close: () => void;
   save: (payment: Payment, units: number, reason: string) => void;
+  changeState: (next: OrderState) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [payment, setPayment] = useState(order.payment);
   const [quantity, setQuantity] = useState(String(order.units));
   const [reason, setReason] = useState('');
+  const [confirmation, setConfirmation] = useState<'preparing' | 'cancelled'>();
+  const pending = order.state === 'pending';
   const units = Number(quantity);
   const valid =
     Number.isSafeInteger(units) &&
@@ -592,7 +640,8 @@ function OrderEditor({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (valid && changed && reason.trim()) save(payment, units, reason.trim());
+    if (pending && !confirmation && valid && changed && reason.trim())
+      save(payment, units, reason.trim());
   }
 
   return (
@@ -602,7 +651,8 @@ function OrderEditor({
       aria-labelledby="order-editor-title"
       onCancel={(event) => {
         event.preventDefault();
-        close();
+        if (confirmation) setConfirmation(undefined);
+        else close();
       }}
     >
       <form className="backoffice-stack" onSubmit={submit}>
@@ -629,9 +679,12 @@ function OrderEditor({
             <p>{order.shipping}</p>
           </section>
         </div>
-        <fieldset className="backoffice-block">
+        <fieldset
+          className="backoffice-block"
+          disabled={!pending || !!confirmation}
+        >
           <legend>Forma de pago</legend>
-          <p className="order-state">Pendiente de pago</p>
+          <p className="order-state">{orderLabels[order.state]}</p>
           {(['Transferencia', 'Pago en local'] as const).map((method) => (
             <label key={method}>
               <input
@@ -653,6 +706,7 @@ function OrderEditor({
               min="1"
               step="1"
               required
+              disabled={!pending || !!confirmation}
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
             />
@@ -666,15 +720,17 @@ function OrderEditor({
         </section>
         <section className="backoffice-block" aria-labelledby="order-audit">
           <h3 id="order-audit">Historial y motivos</h3>
-          <label>
-            Motivo del cambio{' '}
-            <textarea
-              required
-              maxLength={300}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </label>
+          {pending && !confirmation && (
+            <label>
+              Motivo del cambio{' '}
+              <textarea
+                required
+                maxLength={300}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </label>
+          )}
           <details>
             <summary>Historial de cambios</summary>
             {order.history.length === 0 ? (
@@ -697,17 +753,95 @@ function OrderEditor({
             )}
           </details>
         </section>
+        {confirmation && (
+          <section className="backoffice-block" aria-live="polite">
+            <h3>
+              {confirmation === 'preparing'
+                ? 'Verificar acreditación'
+                : 'Cancelar por falta de pago'}
+            </h3>
+            <p>
+              {confirmation === 'preparing'
+                ? 'Confirmá que verificaste la acreditación del pago. En el flujo conectado, se descontará el stock reservado y el pedido pasará a preparación.'
+                : 'El pedido quedará cancelado. En el flujo conectado, las unidades reservadas volverán a estar disponibles.'}
+            </p>
+          </section>
+        )}
         <footer>
-          <button type="button" onClick={close}>
-            Cancelar
-          </button>
-          <button
-            className="order-primary"
-            type="submit"
-            disabled={!valid || !changed || !reason.trim()}
-          >
-            Guardar cambios
-          </button>
+          {confirmation ? (
+            <>
+              <button type="button" onClick={() => setConfirmation(undefined)}>
+                Volver
+              </button>
+              <button
+                className="order-primary"
+                type="button"
+                onClick={() => changeState(confirmation)}
+              >
+                {confirmation === 'preparing'
+                  ? 'Confirmar pago'
+                  : 'Confirmar cancelación'}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={close}>
+                Cerrar
+              </button>
+              {pending && (
+                <>
+                  <button
+                    type="submit"
+                    disabled={!valid || !changed || !reason.trim()}
+                  >
+                    Guardar cambios
+                  </button>
+                  <button
+                    type="button"
+                    disabled={changed}
+                    onClick={() => setConfirmation('cancelled')}
+                  >
+                    Cancelar pedido
+                  </button>
+                  <button
+                    className="order-primary"
+                    type="button"
+                    disabled={changed}
+                    onClick={() => setConfirmation('preparing')}
+                  >
+                    Confirmar pago
+                  </button>
+                </>
+              )}
+              {order.state === 'preparing' &&
+                (order.shipping === 'Envío por moto' ? (
+                  <button
+                    className="order-primary"
+                    type="button"
+                    onClick={() => changeState('dispatched')}
+                  >
+                    Registrar despacho
+                  </button>
+                ) : (
+                  <button
+                    className="order-primary"
+                    type="button"
+                    onClick={() => changeState('ready')}
+                  >
+                    Listo para retirar
+                  </button>
+                ))}
+              {order.state === 'ready' && (
+                <button
+                  className="order-primary"
+                  type="button"
+                  onClick={() => changeState('collected')}
+                >
+                  Registrar retiro
+                </button>
+              )}
+            </>
+          )}
         </footer>
       </form>
     </dialog>
