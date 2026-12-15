@@ -4,6 +4,8 @@ import {
   Controller,
   Delete,
   Param,
+  Query,
+  StreamableFile,
   NotFoundException,
   Patch,
   Post,
@@ -290,6 +292,181 @@ const CatalogController = createCatalogController(
 
 @Controller('catalog/products')
 class StoreProductController {
+  @Get()
+  async list(@Query() query: Record<string, unknown>) {
+    if (!db || process.env.NODE_ENV === 'production')
+      throw new NotFoundException();
+    const text = (key: string) =>
+      typeof query[key] === 'string' ? query[key].trim() : '';
+    const term = text('q').slice(0, 100);
+    const category = text('categoria').slice(0, 100);
+    const min = Number(text('desde'));
+    const max = Number(text('hasta') || Infinity);
+    const pageSize = 12;
+    const [products, categories] = await db.$transaction([
+      db.catalogProduct.findMany({
+        where: {
+          web: true,
+          archived: false,
+          ...(category && {
+            OR: [
+              { classificationId: category },
+              { classification: { parentId: category } },
+            ],
+          }),
+          ...(term && { name: { contains: term, mode: 'insensitive' } }),
+        },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          classificationId: true,
+          priceCents: true,
+          promotionalCents: true,
+          popular: true,
+          restocked: true,
+          variants: {
+            select: {
+              counted: true,
+              reserve: true,
+              posReserved: true,
+              priceCents: true,
+            },
+          },
+        },
+        orderBy: [
+          { popular: 'desc' },
+          { restocked: 'desc' },
+          { name: 'asc' },
+          { id: 'asc' },
+        ],
+      }),
+      db.catalogCategory.findMany({
+        where: {
+          OR: [
+            { products: { some: { web: true, archived: false } } },
+            {
+              children: {
+                some: { products: { some: { web: true, archived: false } } },
+              },
+            },
+          ],
+        },
+        select: { id: true, name: true, parentId: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      }),
+    ]);
+    const results = products
+      .map(({ variants, ...product }) => {
+        const available = variants.filter(
+          (variant) => variant.counted > variant.reserve + variant.posReserved,
+        );
+        const priced = available.length ? available : variants;
+        const best = priced.reduce<
+          { cents: number; baseCents: number } | undefined
+        >((lowest, variant) => {
+          const baseCents = variant.priceCents ?? product.priceCents;
+          const cents =
+            variant.priceCents ?? product.promotionalCents ?? baseCents;
+          return !lowest || cents < lowest.cents
+            ? { cents, baseCents }
+            : lowest;
+        }, undefined) ?? {
+          cents: product.promotionalCents ?? product.priceCents,
+          baseCents: product.priceCents,
+        };
+        return { ...product, ...best, available: available.length > 0 };
+      })
+      .filter(
+        ({ cents, popular }) =>
+          (text('destacados') !== '1' || popular) &&
+          cents >= min * 100 &&
+          cents <= max * 100,
+      );
+    const sort = text('orden');
+    if (sort === 'precio-asc' || sort === 'precio-desc') {
+      results.sort(
+        (a, b) => (a.cents - b.cents) * (sort === 'precio-asc' ? 1 : -1),
+      );
+    }
+    if (sort === 'nombre')
+      results.sort((a, b) => a.name.localeCompare(b.name, 'es-AR'));
+    const page = Math.max(
+      1,
+      Math.min(
+        Math.ceil(results.length / pageSize),
+        Math.trunc(Number(text('pagina'))) || 1,
+      ),
+    );
+    return {
+      categories,
+      total: results.length,
+      page,
+      pageSize,
+      products: results.slice((page - 1) * pageSize, page * pageSize),
+    };
+  }
+
+  @Get('availability')
+  async availability(@Query('ids') ids?: string) {
+    if (!db || process.env.NODE_ENV === 'production')
+      throw new NotFoundException();
+    if (typeof ids !== 'string' || ids.length > 4000)
+      throw new BadRequestException();
+    const keys = [
+      ...new Set(ids.split(',').filter((id) => id && id.length <= 40)),
+    ];
+    if (keys.length > 50) throw new BadRequestException();
+    const variants = await db.catalogVariant.findMany({
+      where: { id: { in: keys }, product: { web: true, archived: false } },
+      select: {
+        id: true,
+        counted: true,
+        reserve: true,
+        posReserved: true,
+        priceCents: true,
+        product: { select: { priceCents: true, promotionalCents: true } },
+      },
+    });
+    return variants.map(
+      ({ id, counted, reserve, posReserved, priceCents, product }) => ({
+        id,
+        quantity: Math.max(0, counted - reserve - posReserved),
+        cents: priceCents ?? product.promotionalCents ?? product.priceCents,
+      }),
+    );
+  }
+
+  @Get(':id/cover')
+  async cover(@Param('id') id: string) {
+    if (!db || process.env.NODE_ENV === 'production')
+      throw new NotFoundException();
+    const product = await db.catalogProduct.findFirst({
+      where: { id, web: true, archived: false },
+      select: { gallery: true },
+    });
+    const gallery = Array.isArray(product?.gallery)
+      ? (product.gallery as {
+          src?: string;
+          cover?: boolean;
+          colorId?: string;
+          patternId?: string;
+        }[])
+      : [];
+    const photo =
+      gallery.find((item) => item?.cover && !item.colorId && !item.patternId) ??
+      gallery.find((item) => item?.cover) ??
+      gallery.find((item) => item?.src);
+    const match =
+      /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(
+        photo?.src ?? '',
+      );
+    if (!match) throw new NotFoundException();
+    return new StreamableFile(Buffer.from(match[2]!, 'base64'), {
+      type: match[1],
+    });
+  }
+
   @Get(':id')
   async product(@Param('id') id: string) {
     if (!db || process.env.NODE_ENV === 'production')
@@ -300,6 +477,7 @@ class StoreProductController {
         gallery: true,
         name: true,
         description: true,
+        classificationId: true,
         priceCents: true,
         promotionalCents: true,
         variants: {
@@ -348,6 +526,7 @@ class StoreProductController {
         ({ counted, reserve, posReserved, ...variant }) => ({
           ...variant,
           available: counted > reserve + posReserved,
+          quantity: Math.max(0, counted - reserve - posReserved),
         }),
       ),
     };
