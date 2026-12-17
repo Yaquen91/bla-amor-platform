@@ -286,12 +286,12 @@ export function StoreHeader({ categories }: { categories: Category[] }) {
                 </div>
               )}
             </div>
-            <a className="shop-help-link" href="#ayuda">
+            <Link className="shop-help-link" href="/faq">
               Dudas
-            </a>
-            <a className="shop-help-link" href="#contacto">
+            </Link>
+            <Link className="shop-help-link" href="/contacto">
               Contacto
-            </a>
+            </Link>
           </nav>
           <Search compact={compact} />
           <button

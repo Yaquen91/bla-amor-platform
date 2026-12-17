@@ -1,0 +1,19 @@
+CREATE TABLE "WebCheckout" (
+  "id" UUID PRIMARY KEY,
+  "stage" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "lastActivityAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "resumedAt" TIMESTAMP(3)
+);
+CREATE INDEX "WebCheckout_lastActivityAt_idx" ON "WebCheckout"("lastActivityAt");
+CREATE TABLE "WebOrder" (
+  "number" SERIAL PRIMARY KEY,
+  "checkoutId" UUID NOT NULL UNIQUE REFERENCES "WebCheckout"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "delivery" TEXT NOT NULL,
+  "payment" TEXT NOT NULL,
+  "details" JSONB NOT NULL,
+  "lines" JSONB NOT NULL,
+  "subtotalCents" INTEGER NOT NULL,
+  "status" TEXT NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

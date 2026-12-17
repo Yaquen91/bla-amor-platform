@@ -429,3 +429,7 @@
     max-height: none;
   }
 }
+
+.curveAction .bulkStock {
+  color: var(--brand-hover);
+}

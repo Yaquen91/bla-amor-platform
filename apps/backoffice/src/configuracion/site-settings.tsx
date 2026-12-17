@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { ShippingRates } from './shipping-rates';
 
 export const initialSettings = {
-  insurance: '100000',
-  logistics: '7000',
   maintenance: false,
   coupons: false,
   stock: false,
@@ -73,43 +72,12 @@ export function SiteSettings({
 
   return (
     <div className="backoffice-stack shipping-methods">
+      <ShippingRates />
+      <p>
+        Los ajustes de operación del sitio son de prueba y se reinician al
+        recargar.
+      </p>
       <form className="backoffice-stack" onSubmit={save}>
-        <section
-          className="orders-table backoffice-block"
-          aria-labelledby="settings-rates"
-        >
-          <h2 id="settings-rates">Seguro y logística</h2>
-          <div className="shipping-fields">
-            <label>
-              Monto mínimo de seguro (ARS)
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                required
-                value={draft.insurance}
-                disabled={confirming}
-                onChange={(event) =>
-                  setDraft({ ...draft, insurance: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              Costo de logística (ARS) · Preguntas frecuentes
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                required
-                value={draft.logistics}
-                disabled={confirming}
-                onChange={(event) =>
-                  setDraft({ ...draft, logistics: event.target.value })
-                }
-              />
-            </label>
-          </div>
-        </section>
         <fieldset
           className="orders-table backoffice-block backoffice-checks"
           disabled={confirming}
@@ -195,7 +163,6 @@ export function SiteSettings({
       )}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      <p>Vista de prueba. Los ajustes se reinician al recargar.</p>
     </div>
   );
 }

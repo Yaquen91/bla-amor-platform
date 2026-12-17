@@ -3,7 +3,7 @@ import {
   adminSection,
   followAdminLink,
 } from '../administracion/admin-routes';
-import { Reports } from '../reportes/reports';
+import { ReportSections } from '../reportes/report-sections';
 import { ReceiptSettings } from '../configuracion/receipt-settings';
 import { SalesSummary } from '../ventas/sales-summary';
 import { QuantityInput } from '../compartido/quantity-input';
@@ -567,7 +567,7 @@ export function Orders({
             {visible.length === 0 && <p>No hay pedidos que coincidan.</p>}
           </div>
         ) : section === 'Reportes' ? (
-          <Reports />
+          <ReportSections />
         ) : section === 'Resumen POS & TikTok' ? (
           <SalesSummary />
         ) : section === 'Seguimiento de cobros' ? (

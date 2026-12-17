@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { trackCheckout } from './checkout';
 import { ShopIcon } from './icon';
 import { ShopPhoto } from './photo';
 import {
@@ -26,8 +27,10 @@ export type CartItem = {
 type Stock = { id: string; cents: number; quantity: number };
 type Cart = {
   items: CartItem[];
-  add: (items: CartItem[]) => void;
+  add: (items: CartItem[], confirmation?: string) => void;
   change: (id: string, quantity: number) => void;
+  clear: () => void;
+  ready: boolean;
   open: () => void;
   close: () => void;
   check: (ids: string[], manual?: boolean) => Promise<Stock[] | undefined>;
@@ -111,7 +114,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   function close() {
     dialog.current?.close();
   }
-  function add(added: CartItem[]) {
+  function add(added: CartItem[], confirmation = 'Agregado al carrito.') {
     revision.current++;
     const next = new Map(items.map((item) => [item.id, item]));
     if (
@@ -131,12 +134,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
           quantity: item.quantity + (next.get(item.id)?.quantity ?? 0),
         });
       setItems([...next.values()]);
-      setMessage('Agregado al carrito.');
+      setMessage(confirmation);
+      trackCheckout(0);
     }
     if (!dialog.current?.open) dialog.current?.showModal();
   }
   function change(id: string, quantity: number) {
     if (!Number.isSafeInteger(quantity) || quantity < 0) return;
+    trackCheckout(0);
     setItems((previous) =>
       quantity === 0
         ? previous.filter((item) => item.id !== id)
@@ -147,9 +152,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
           ),
     );
   }
+  function clear() {
+    revision.current++;
+    setItems([]);
+    setMessage('');
+  }
   return (
     <Context.Provider
-      value={{ items, add, change, open, close, check, message }}
+      value={{ items, add, change, clear, ready, open, close, check, message }}
     >
       {children}
       <dialog

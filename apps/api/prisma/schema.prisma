@@ -240,3 +240,34 @@ model PosPrintSettings {
   id Int @id
   includeMatrix Boolean @default(true)
 }
+
+model WebCheckout {
+  id String @id @db.Uuid
+  stage Int @default(0)
+  createdAt DateTime @default(now())
+  lastActivityAt DateTime @default(now())
+  resumedAt DateTime?
+  order WebOrder?
+  @@index([lastActivityAt])
+}
+
+model WebOrder {
+  number Int @id @default(autoincrement())
+  checkoutId String @unique @db.Uuid
+  checkout WebCheckout @relation(fields: [checkoutId], references: [id])
+  delivery String
+  payment String
+  details Json
+  lines Json
+  subtotalCents Int
+  logisticsCents Int?
+  insuranceMinimumCents Int?
+  status String
+  createdAt DateTime @default(now())
+}
+
+model WebShippingRates {
+  id Int @id @default(1)
+  insuranceMinimumCents Int
+  logisticsCents Int
+}

@@ -65,12 +65,12 @@ export default async function Home() {
         <span>
           <ShopIcon name="bag" /> Compra mayorista
         </span>
-        <a href="#ayuda">
+        <Link href="/faq#envios">
           <ShopIcon name="truck" /> Envíos y retiros
-        </a>
-        <a href="#contacto">
+        </Link>
+        <Link href="/contacto">
           <ShopIcon name="contact" /> Contacto
-        </a>
+        </Link>
       </div>
       {picturedCategories.length > 0 && (
         <section className="shop-section">

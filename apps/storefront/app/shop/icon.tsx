@@ -15,6 +15,9 @@ const paths = {
     </>
   ),
   box: <path d="m3 7 9-4 9 4v10l-9 4-9-4zm0 0 9 4 9-4m-9 4v10m-4-16 9 4" />,
+  palette: (
+    <path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-3.7 1 1 0 0 1 .5-1.8H17A4 4 0 0 0 21 12c0-5-4-9-9-9ZM7 11h.01M10 7.5h.01M14 7.5h.01M17 11h.01" />
+  ),
   layers: <path d="m2 9 10-5 10 5-10 5zm0 4 10 5 10-5M2 17l10 5 10-5" />,
   previous: <path d="m14 7-5 5 5 5" transform="translate(0.5)" />,
   next: <path d="m10 7 5 5-5 5" transform="translate(-0.5)" />,
@@ -35,6 +38,10 @@ const paths = {
       <circle cx="18" cy="18" r="2" />
     </>
   ),
+  pin: (
+    <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0zm-5 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />
+  ),
+  email: <path d="M3 5h18v14H3zm0 2 9 7 9-7" />,
   contact: <path d="M4 4h16v12H9l-5 4zM8 9h8m-8 3h5" />,
   list: <path d="M8 5h12M8 12h12M8 19h12M4 5h.1M4 12h.1M4 19h.1" />,
   three: <path d="M3 5h4v14H3zm7 0h4v14h-4zm7 0h4v14h-4z" />,

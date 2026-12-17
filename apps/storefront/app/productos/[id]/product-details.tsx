@@ -182,8 +182,11 @@ export function ProductDetails({
   const remaining = (variant: Variant) =>
     Math.max(
       0,
-      variant.quantity -
-        (cart.items.find((item) => item.id === variant.id)?.quantity ?? 0),
+      Math.min(
+        variant.quantity,
+        cart.items.find((item) => item.id === variant.id)?.available ??
+          variant.quantity,
+      ) - (cart.items.find((item) => item.id === variant.id)?.quantity ?? 0),
     );
   const size =
     pickedSize ??
@@ -222,17 +225,19 @@ export function ProductDetails({
     )?.id ??
     colors[0]?.id;
   const selected = combinations.find(({ colorId }) => colorId === color);
-  const ready = selected
-    ? sizes.flatMap(({ id }) => {
-        const variant = variants.find(
-          (entry) =>
-            entry.sizeId === id &&
-            entry.colorId === color &&
-            entry.patternId === (pattern ?? null),
-        );
-        return variant && remaining(variant) > 0 ? [variant] : [];
-      })
+  const curveVariants = color
+    ? sizes.flatMap(({ id }) =>
+        variants.filter(
+          (variant) =>
+            variant.sizeId === id &&
+            variant.colorId === color &&
+            variant.patternId === (pattern ?? null),
+        ),
+      )
     : [];
+  const colorVariants = colors.flatMap(({ id }) =>
+    combinations.filter(({ colorId }) => colorId === id),
+  );
   const limit = selected ? remaining(selected) : 0;
   const units = Math.min(quantity, limit || 1);
   const colorName = colors.find(({ id }) => id === color)?.name;
@@ -271,6 +276,21 @@ export function ProductDetails({
       quantity: count,
     };
   }
+
+  const bulkActions = [
+    {
+      label: 'Agregar curva · todos los talles',
+      icon: 'layers',
+      candidates: curveVariants,
+      dimension: 'sizeId',
+    },
+    {
+      label: 'Agregar todos los colores',
+      icon: 'palette',
+      candidates: colorVariants,
+      dimension: 'colorId',
+    },
+  ] as const;
 
   return (
     <main className="shop-container shop-section">
@@ -449,31 +469,55 @@ export function ProductDetails({
             >
               <ShopIcon name="cart" /> Agregar al carrito
             </button>
-            <div className={styles.curveAction}>
-              <button
-                className={styles.curve}
-                type="button"
-                disabled={!ready.length}
-                onClick={() =>
-                  cart.add(ready.map((variant) => cartLine(variant, 1)))
-                }
-              >
-                <ShopIcon name="layers" /> Agregar curva
-              </button>
-              {ready.length > 0 && (
-                <small>
-                  Una unidad por talle disponible (
-                  {ready
-                    .map(
-                      ({ sizeId }) =>
-                        sizes.find(({ id }) => id === sizeId)?.name,
-                    )
-                    .join(', ')}
-                  ) · {ready.length}{' '}
-                  {ready.length === 1 ? 'unidad' : 'unidades'}.
-                </small>
-              )}
-            </div>
+            {bulkActions.map(({ label, icon, candidates, dimension }) => {
+              const available = candidates.filter(
+                (variant) => remaining(variant) > 0,
+              );
+              const names = (entries: Variant[]) =>
+                entries
+                  .map(
+                    (variant) =>
+                      attributes.find(({ id }) => id === variant[dimension])
+                        ?.name,
+                  )
+                  .filter(Boolean)
+                  .join(', ');
+              const skipped = names(
+                candidates.filter((variant) => remaining(variant) === 0),
+              );
+              const count = available.length;
+              const unitsLabel = count === 1 ? 'unidad' : 'unidades';
+              return (
+                <div key={dimension} className={styles.curveAction}>
+                  <button
+                    className={styles.curve}
+                    type="button"
+                    disabled={!count}
+                    onClick={() =>
+                      cart.add(
+                        available.map((variant) => cartLine(variant, 1)),
+                        `Agregaste ${count} ${unitsLabel} al carrito: ${names(available)}.` +
+                          (skipped
+                            ? ` Sin stock disponible para agregar: ${skipped}.`
+                            : ''),
+                      )
+                    }
+                  >
+                    <ShopIcon name={icon} /> {label}
+                  </button>
+                  {count > 0 && (
+                    <small>
+                      {count} {unitsLabel} · {names(available)}
+                    </small>
+                  )}
+                  {skipped && (
+                    <small className={styles.bulkStock}>
+                      Sin stock disponible para agregar: {skipped}.
+                    </small>
+                  )}
+                </div>
+              );
+            })}
           </div>
           {product.description && (
             <details className={styles.description}>

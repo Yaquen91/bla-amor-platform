@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { storefrontContent } from '../shop/content';
 import { CartContents, useCart } from '../shop/cart';
 
 export default function CartPage() {
@@ -18,6 +19,12 @@ export default function CartPage() {
         </nav>
       </header>
       <CartContents fullPage />
+      {items.reduce((sum, item) => sum + item.quantity, 0) >=
+        storefrontContent.minimumUnits && (
+        <Link className="shop-button" href="/checkout">
+          Finalizar compra
+        </Link>
+      )}
       <Link className="shop-button cart-continue" href="/tienda">
         Seguir comprando
       </Link>

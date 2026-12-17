@@ -2,14 +2,14 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 const help = [
-  'Preguntas frecuentes',
-  'Cambios y devoluciones',
-  'Medios de pago',
-  'Envíos',
-];
+  ['Preguntas frecuentes', '/faq'],
+  ['Cambios y devoluciones', '/faq#cambios'],
+  ['Medios de pago', '/faq#pagos'],
+  ['Envíos', '/faq#envios'],
+] as const;
 const contacts = [
   {
     icon: 'phone',
@@ -62,14 +62,7 @@ function ContactIcon({ kind }: { kind: (typeof contacts)[number]['icon'] }) {
 }
 
 export function StoreFooter() {
-  const [topic, setTopic] = useState('');
   const [newsletterNotice, setNewsletterNotice] = useState('');
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  function showHelp(label: string) {
-    setTopic(label);
-    dialog.current?.showModal();
-  }
 
   return (
     <footer className="shop-footer shop-container">
@@ -88,17 +81,17 @@ export function StoreFooter() {
         <section id="ayuda" aria-labelledby="footer-help-title">
           <h2 id="footer-help-title">Ayuda</h2>
           <ul>
-            {help.map((label) => (
+            {help.map(([label, href]) => (
               <li key={label}>
-                <button type="button" onClick={() => showHelp(label)}>
-                  {label}
-                </button>
+                <a href={href}>{label}</a>
               </li>
             ))}
           </ul>
         </section>
         <section id="contacto" aria-labelledby="footer-contact-title">
-          <h2 id="footer-contact-title">Contacto</h2>
+          <h2 id="footer-contact-title">
+            <Link href="/contacto">Contacto</Link>
+          </h2>
           <ul>
             {contacts.map(({ icon, label, href }) => (
               <li key={icon}>
@@ -141,9 +134,7 @@ export function StoreFooter() {
       <div className="shop-footer-bottom">
         <div>
           <small>© {new Date().getFullYear()} Bla+Amor</small>
-          <button type="button" onClick={() => showHelp(help[0]!)}>
-            Preguntas frecuentes
-          </button>
+          <Link href="/faq">Preguntas frecuentes</Link>
         </div>
         <small>
           Con{' '}
@@ -153,17 +144,6 @@ export function StoreFooter() {
           por <span className="shop-footer-credit">Orquestando Ideas</span>
         </small>
       </div>
-      <dialog
-        className="shop-footer-dialog"
-        ref={dialog}
-        aria-labelledby="footer-dialog-title"
-      >
-        <h2 id="footer-dialog-title">{topic}</h2>
-        <p>Esta información estará disponible próximamente.</p>
-        <form method="dialog">
-          <button className="shop-button">Cerrar</button>
-        </form>
-      </dialog>
     </footer>
   );
 }

@@ -55,7 +55,8 @@
     min-height: 0;
   }
   body:has(.report-sheet) .orders-shell > :not(.orders-content),
-  body:has(.report-sheet) .orders-content > :not(.sales-reports),
+  body:has(.report-sheet) .orders-content > :not(.sales-reports, .report-sections),
+  .report-sections > nav,
   .sales-reports .report-options,
   .sales-reports > :not(.report-sheet),
   .report-sheet section:has(.report-trend) {

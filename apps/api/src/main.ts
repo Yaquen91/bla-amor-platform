@@ -28,6 +28,7 @@ import { resolve } from 'node:path';
 import { toNodeHandler } from 'better-auth/node';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createIdentity } from './identity.js';
+import { createWebCheckoutController } from './web-checkout.js';
 import { createDatabase } from './database.js';
 import { createSalesController } from './sales.js';
 import { createCatalogController } from './catalog.js';
@@ -535,8 +536,14 @@ class StoreProductController {
 
 const SalesController = createSalesController(db, activeSession, origins);
 
+const WebCheckoutController = createWebCheckoutController(db, async (cookie) => {
+  const { user } = await activeSession(cookie);
+  if (user.role !== 'administrator') throw new ForbiddenException();
+});
+
 @Module({
   controllers: [
+    WebCheckoutController,
     SalesController,
     CatalogController,
     StoreProductController,
