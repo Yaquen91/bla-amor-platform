@@ -20,9 +20,11 @@ const paths = {
 
 const base = '/administracion';
 const editHash = /^editar-producto\/([a-zA-Z0-9-]+)$/;
+const orderPath = /^pedidos\/\d{1,10}$/;
 const editPath = /^productos\/([a-zA-Z0-9-]+)\/editar$/;
 
 export function adminPath(section: string) {
+  if (orderPath.test(section)) return base + '/' + section;
   const edit = editHash.exec(section);
   if (edit) return base + '/productos/' + edit[1] + '/editar';
   return (
@@ -49,6 +51,7 @@ export function adminSection({
   const relative = path.startsWith(base + '/')
     ? path.slice(base.length + 1)
     : '';
+  if (orderPath.test(relative)) return relative;
   const edit = editPath.exec(relative);
   if (edit) return 'editar-producto/' + edit[1];
   return (

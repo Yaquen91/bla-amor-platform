@@ -321,6 +321,25 @@ body:has(.orders-shell) {
 .orders-with-sidebar {
   position: relative;
 }
+
+.orders-with-sidebar > .orders-sidebar > nav {
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .orders-with-sidebar > .orders-sidebar > nav {
+    scrollbar-color: transparent transparent;
+  }
+
+  .orders-with-sidebar > .orders-sidebar > nav:is(:hover, :focus-within) {
+    scrollbar-color: #8c8386 transparent;
+  }
+}
+
 @media (min-width: 651px) {
   .orders-shell.orders-with-sidebar {
     grid-template-columns: 14rem minmax(0, 1fr);
@@ -329,8 +348,18 @@ body:has(.orders-shell) {
   .orders-shell.orders-with-sidebar[data-sidebar-open='false'] {
     grid-template-columns: 2.5rem minmax(0, 1fr);
   }
+  .orders-shell.orders-with-sidebar[data-sidebar-open='false']
+    > .orders-sidebar {
+    visibility: hidden;
+  }
   .orders-shell.orders-with-sidebar > .orders-sidebar {
-    display: block;
+    position: sticky;
+    inset-block-start: 0;
+    align-self: start;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
     min-width: 0;
     padding-inline: 0;
     overflow: hidden;
@@ -341,6 +370,10 @@ body:has(.orders-shell) {
   }
   .orders-with-sidebar > .orders-sidebar strong {
     display: block;
+    flex: none;
+  }
+  .orders-with-sidebar > .orders-sidebar > nav {
+    scrollbar-gutter: stable;
   }
   .orders-with-sidebar > .orders-sidebar-rail {
     pointer-events: none;
@@ -362,6 +395,22 @@ body:has(.orders-shell) {
   color: #b00028;
   transition: inset-inline-start 180ms ease;
 }
+@media (min-width: 651px) {
+  .orders-with-sidebar .orders-sidebar-toggle {
+    position: fixed;
+    inset-block-start: min(12rem, max(0px, calc(100dvh - 44px)));
+  }
+
+  .orders-with-sidebar > .orders-sidebar-rail {
+    position: fixed;
+    z-index: 1;
+  }
+
+  .orders-with-sidebar:has(.orders-sidebar-rail) .orders-sidebar-toggle {
+    z-index: 2;
+  }
+}
+
 .orders-with-sidebar .orders-sidebar-toggle::before {
   position: absolute;
   inset: 11px;
@@ -444,6 +493,9 @@ body:has(.orders-shell) {
   }
   .orders-sidebar nav {
     margin-top: 10px;
+  }
+  .orders-with-sidebar > .orders-sidebar > nav {
+    max-height: 45dvh;
   }
 }
 
@@ -545,4 +597,8 @@ body:has(.orders-shell) {
   color: white;
   border-color: var(--backoffice-accent);
   background: var(--backoffice-accent);
+}
+
+.order-editor [aria-labelledby='order-audit'] label + details {
+  margin-block-start: 0.75rem;
 }

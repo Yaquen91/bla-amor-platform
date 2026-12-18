@@ -11,6 +11,7 @@ import {
   finishCheckout,
   getShippingRates,
   type ShippingRates,
+  type OrderResult,
   trackCheckout,
 } from '../shop/checkout';
 import { storefrontContent } from '../shop/content';
@@ -128,11 +129,7 @@ export default function CheckoutPage() {
     }
     setBusy(true);
     try {
-      const result = await checkoutRequest<{
-        number: number;
-        subtotalCents: number;
-        logisticsCents: number | null;
-      }>('orders', {
+      const result = await checkoutRequest<OrderResult>('orders', {
         id: currentCheckout(),
         province,
         delivery,
@@ -147,10 +144,8 @@ export default function CheckoutPage() {
       });
       const receipt = {
         ...result,
-        units,
-        delivery,
-        payment,
-        deliveryLabel: delivery ? deliveryNames[delivery] : '',
+        units: result.lines.reduce((sum, line) => sum + line.quantity, 0),
+        deliveryLabel: deliveryNames[result.delivery],
       };
       try {
         sessionStorage.setItem('bla-amor-last-order', JSON.stringify(receipt));

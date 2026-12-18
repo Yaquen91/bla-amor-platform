@@ -19,6 +19,7 @@ interface Props {
   shipping: string;
   lines: PrintLine[];
   close: () => void;
+  tiktokCustomer?: string;
 }
 
 const pesos = new Intl.NumberFormat('es-AR', {
@@ -48,6 +49,7 @@ export function OrderPrint({
   shipping,
   lines,
   close,
+  tiktokCustomer,
 }: Props) {
   const sheet = useRef<HTMLElement>(null);
   const shippingSheet = documentType === 'shipping';
@@ -73,7 +75,9 @@ export function OrderPrint({
     <div className="order-print">
       <div className="print-actions">
         <button type="button" onClick={close}>
-          Volver a Pedidos
+          {tiktokCustomer
+            ? 'Volver a Resumen POS & TikTok'
+            : 'Volver a Pedidos'}
         </button>
         <button type="button" onClick={() => window.print()}>
           Imprimir en A4
@@ -87,7 +91,9 @@ export function OrderPrint({
           <h1>
             {title} #{id}
           </h1>
-          <p>{date} · Datos de prueba</p>
+          <p>
+            {date} · {tiktokCustomer ? 'TikTok Live' : 'Datos de prueba'}
+          </p>
           <p>
             <strong>{orderStatus}</strong>
           </p>
@@ -99,12 +105,14 @@ export function OrderPrint({
           <dl>
             <div>
               <dt>Destinatario</dt>
-              <dd>Persona de prueba</dd>
+              <dd>{tiktokCustomer ?? 'Persona de prueba'}</dd>
             </div>
-            <div>
-              <dt>Correo</dt>
-              <dd>cliente@example.test</dd>
-            </div>
+            {!tiktokCustomer && (
+              <div>
+                <dt>Correo</dt>
+                <dd>cliente@example.test</dd>
+              </div>
+            )}
             <div>
               <dt>{shippingSheet ? 'Referencia' : 'Método de pago'}</dt>
               <dd>{shippingSheet ? `#${id}` : payment}</dd>
@@ -113,12 +121,13 @@ export function OrderPrint({
               <dt>Método de envío</dt>
               <dd>{shipping}</dd>
             </div>
-            {shipping !== 'El cliente retira en el local' && (
-              <div>
-                <dt>Dirección</dt>
-                <dd>Calle de ejemplo 100 · Ciudad de prueba</dd>
-              </div>
-            )}
+            {!tiktokCustomer &&
+              shipping !== 'El cliente retira en el local' && (
+                <div>
+                  <dt>Dirección</dt>
+                  <dd>Calle de ejemplo 100 · Ciudad de prueba</dd>
+                </div>
+              )}
           </dl>
         </section>
         {!shippingSheet && (

@@ -29,7 +29,6 @@ function call(path: string, body?: object) {
 
 async function loadStaff(): Promise<Staff | null> {
   let result = await call('/admin/me');
-  if (result.status === 403) result = await call('/cashier/me');
   if (result.status === 403) result = await call('/staff/me');
   if (result.status === 401 || result.status === 403) return null;
   if (!result.ok) throw new Error('API no disponible');

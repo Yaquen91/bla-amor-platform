@@ -44,6 +44,7 @@ export async function salesReport(
           station: true,
           createdAt: true,
           totalCents: true,
+          status: true,
           payments: { select: { cents: true } },
           lines: {
             select: {
@@ -113,14 +114,18 @@ export async function salesReport(
     trends.set(day, { day, soldCents: 0, paidCents: 0 });
   }
   const saleRows = sales.map(({ lines, payments: salePayments, ...sale }) => {
-    const balanceCents = Math.max(
-      0,
-      sale.totalCents - salePayments.reduce((sum, item) => sum + item.cents, 0),
-    );
+    const balanceCents =
+      sale.status === 'issued'
+        ? null
+        : Math.max(
+            0,
+            sale.totalCents -
+              salePayments.reduce((sum, item) => sum + item.cents, 0),
+          );
     const day = dayFormat.format(sale.createdAt);
     const units = lines.reduce((sum, line) => sum + line.quantity, 0);
     totals.soldCents += sale.totalCents;
-    totals.balanceCents += balanceCents;
+    totals.balanceCents += balanceCents ?? 0;
     totals.units += units;
     trends.get(day)!.soldCents += sale.totalCents;
     const group = channels.get(sale.channel);

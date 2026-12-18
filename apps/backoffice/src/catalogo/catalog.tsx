@@ -152,6 +152,34 @@ export function CatalogPage({ section }: { section: string }) {
   const [removingSize, setRemovingSize] = useState<Attribute>();
   const [patternImage, setPatternImage] = useState<string | null>(null);
 
+  const [editingPattern, setEditingPattern] = useState<Attribute>();
+  const [replacementImage, setReplacementImage] = useState<string | null>();
+
+  function savePattern(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingPattern) return;
+    const name = new FormData(event.currentTarget).get('name');
+    void run(async () => {
+      if (replacementImage === null)
+        throw new Error('Aplicá el recorte antes de guardar el estampado.');
+      const updated = await request<Attribute>(
+        '/patterns/' + encodeURIComponent(editingPattern.id),
+        'PATCH',
+        { name, image: replacementImage },
+      );
+      setData(
+        (previous) =>
+          previous && {
+            ...previous,
+            attributes: previous.attributes.map((item) =>
+              item.id === updated.id ? updated : item,
+            ),
+          },
+      );
+      setEditingPattern(undefined);
+    }, 'Estampado actualizado.');
+  }
+
   function changeSize(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingSize) return;
@@ -337,6 +365,43 @@ export function CatalogPage({ section }: { section: string }) {
                 </fieldset>
               </form>
             )}
+            {kind === 'pattern' && editingPattern && (
+              <form onSubmit={savePattern} key={editingPattern.id}>
+                <fieldset disabled={busy}>
+                  <legend>Editar {editingPattern.name}</legend>
+                  <div className="pattern-fields">
+                    <label>
+                      Nombre
+                      <input
+                        name="name"
+                        defaultValue={editingPattern.name}
+                        required
+                        maxLength={80}
+                      />
+                    </label>
+                    <PatternUpload
+                      value={
+                        replacementImage === undefined
+                          ? (editingPattern.image ?? null)
+                          : replacementImage
+                      }
+                      onChange={setReplacementImage}
+                    />
+                  </div>
+                  <div className="shipping-form-actions">
+                    <button
+                      type="button"
+                      onClick={() => setEditingPattern(undefined)}
+                    >
+                      Cancelar
+                    </button>
+                    <button className="shipping-primary">
+                      Guardar estampado
+                    </button>
+                  </div>
+                </fieldset>
+              </form>
+            )}
             {values(kind).length === 0 ? (
               <p>
                 {kind === 'size'
@@ -365,6 +430,7 @@ export function CatalogPage({ section }: { section: string }) {
                           <th scope="col">Acciones</th>
                         </>
                       )}
+                      {kind === 'pattern' && <th scope="col">Acciones</th>}
                       {kind === 'color' && (
                         <>
                           <th scope="col">Hexadecimal</th>
@@ -425,6 +491,21 @@ export function CatalogPage({ section }: { section: string }) {
                             </td>
                           </>
                         )}
+                        {kind === 'pattern' && (
+                          <td>
+                            <button
+                              type="button"
+                              disabled={busy || Boolean(editingPattern)}
+                              aria-label={'Editar estampado ' + value.name}
+                              onClick={() => {
+                                setReplacementImage(undefined);
+                                setEditingPattern(value);
+                              }}
+                            >
+                              Editar
+                            </button>
+                          </td>
+                        )}
                         {kind === 'color' && (
                           <>
                             <td>{value.hex ?? 'Sin asignar'}</td>
@@ -471,14 +552,26 @@ export function CatalogPage({ section }: { section: string }) {
         />
       ) : (
         policy && (
-          <>
+          <div className="stock-policy">
             <h2>Stock de respaldo</h2>
             <p>
-              {data.stockPolicy.enabled
-                ? 'Activo al ' + data.stockPolicy.percentage + '%'
-                : 'Desactivado'}
-              . Se redondea hacia abajo por variante.
+              Estado actual:{' '}
+              <strong>
+                {data.stockPolicy.enabled
+                  ? 'Activo al ' + data.stockPolicy.percentage + '%'
+                  : 'Desactivado'}
+              </strong>
             </p>
+            <p>
+              El porcentaje se calcula sobre el conteo físico de cada variante y
+              se redondea hacia abajo.
+            </p>
+            {data.canManagePolicy && (
+              <p>
+                Marcá la casilla, previsualizá el resultado y aplicá el cambio
+                para guardarlo.
+              </p>
+            )}
             {data.canManagePolicy ? (
               <form
                 onSubmit={(event) => {
@@ -494,8 +587,8 @@ export function CatalogPage({ section }: { section: string }) {
                   );
                 }}
               >
-                <fieldset disabled={busy}>
-                  <label>
+                <fieldset className="stock-policy-fields" disabled={busy}>
+                  <label className="stock-policy-toggle">
                     <input
                       type="checkbox"
                       checked={policy.enabled}
@@ -506,8 +599,8 @@ export function CatalogPage({ section }: { section: string }) {
                     />{' '}
                     Proteger stock de respaldo
                   </label>
-                  <label>
-                    Porcentaje{' '}
+                  <label className="stock-policy-percentage">
+                    Porcentaje de respaldo (%){' '}
                     <input
                       type="number"
                       min={0}
@@ -555,7 +648,7 @@ export function CatalogPage({ section }: { section: string }) {
                 Disponible {preview.available}
               </p>
             )}
-          </>
+          </div>
         )
       )}
     </section>

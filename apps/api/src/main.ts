@@ -230,8 +230,7 @@ class OperationsController {
     if (!identity) throw new ServiceUnavailableException();
     const current = await activeSession(cookie);
     const { id, email, role } = current.user;
-    if (role !== 'pos' && role !== 'control' && role !== 'stock')
-      throw new ForbiddenException();
+    if (role !== 'pos') throw new ForbiddenException();
     return { id, email, role };
   }
 }
@@ -539,6 +538,7 @@ const SalesController = createSalesController(db, activeSession, origins);
 const WebCheckoutController = createWebCheckoutController(db, async (cookie) => {
   const { user } = await activeSession(cookie);
   if (user.role !== 'administrator') throw new ForbiddenException();
+  return { name: user.name || user.email };
 });
 
 @Module({

@@ -48,6 +48,8 @@ type Row = {
   colorId: string;
   patternId: string | null;
   counted: number;
+  reserve?: number;
+  posReserved?: number;
   priceCents: number | null;
 };
 type Product = {
@@ -1069,99 +1071,131 @@ function ProductEditor({
               Agregar variante
             </button>
           </div>
-          {rows.map((row, index) => (
-            <fieldset key={row.key} className="product-variant">
-              <legend>
-                Variante {index + 1}
-                {row.sku && ' · ' + row.sku}
-              </legend>
-              <div className="shipping-fields">
-                <label>
-                  Talle{' '}
-                  <select
-                    required
-                    value={row.sizeId}
-                    onChange={(event) =>
-                      update(row.key, { sizeId: event.target.value })
-                    }
-                  >
-                    <option value="">Seleccioná</option>
-                    {opts('size').map(option)}
-                  </select>
-                </label>
-                {patterned && (
+          {rows.map((row, index) => {
+            const saved = row.id
+              ? product?.variants.find((variant) => variant.id === row.id)
+              : undefined;
+            return (
+              <fieldset key={row.key} className="product-variant">
+                <legend>
+                  Variante {index + 1}
+                  {row.sku && ' · ' + row.sku}
+                </legend>
+                <div className="shipping-fields">
                   <label>
-                    Estampado{' '}
+                    Talle{' '}
                     <select
                       required
-                      value={row.patternId ?? ''}
+                      value={row.sizeId}
                       onChange={(event) =>
-                        update(row.key, {
-                          patternId: event.target.value || null,
-                        })
+                        update(row.key, { sizeId: event.target.value })
                       }
                     >
                       <option value="">Seleccioná</option>
-                      {opts('pattern').map(option)}
+                      {opts('size').map(option)}
                     </select>
                   </label>
-                )}
-                <label>
-                  Color{' '}
-                  <select
-                    required
-                    value={row.colorId}
-                    onChange={(event) =>
-                      update(row.key, { colorId: event.target.value })
-                    }
-                  >
-                    <option value="">Seleccioná</option>
-                    {opts('color').map(option)}
-                  </select>
-                </label>
-                <label>
-                  Stock físico{' '}
-                  <QuantityInput
-                    required
-                    min={0}
-                    max={1000000}
-                    value={Number.isNaN(row.counted) ? '' : row.counted}
-                    onChange={(event) =>
-                      update(row.key, { counted: event.target.valueAsNumber })
-                    }
-                  />
-                </label>
-                <label>
-                  Precio propio (opcional){' '}
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    defaultValue={
-                      row.priceCents == null ? '' : row.priceCents / 100
-                    }
-                    onChange={(event) =>
-                      update(row.key, { priceCents: price(event.target.value) })
-                    }
-                  />
-                </label>
-              </div>
-              {rows.length > 1 && (
-                <div className="shipping-form-actions">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setRows((current) =>
-                        current.filter((item) => item.key !== row.key),
-                      )
-                    }
-                  >
-                    Quitar variante
-                  </button>
+                  {patterned && (
+                    <label>
+                      Estampado{' '}
+                      <select
+                        required
+                        value={row.patternId ?? ''}
+                        onChange={(event) =>
+                          update(row.key, {
+                            patternId: event.target.value || null,
+                          })
+                        }
+                      >
+                        <option value="">Seleccioná</option>
+                        {opts('pattern').map(option)}
+                      </select>
+                    </label>
+                  )}
+                  <label>
+                    Color{' '}
+                    <select
+                      required
+                      value={row.colorId}
+                      onChange={(event) =>
+                        update(row.key, { colorId: event.target.value })
+                      }
+                    >
+                      <option value="">Seleccioná</option>
+                      {opts('color').map(option)}
+                    </select>
+                  </label>
+                  <label>
+                    Stock físico{' '}
+                    <QuantityInput
+                      required
+                      min={0}
+                      max={1000000}
+                      value={Number.isNaN(row.counted) ? '' : row.counted}
+                      onChange={(event) =>
+                        update(row.key, { counted: event.target.valueAsNumber })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Precio propio (opcional){' '}
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      defaultValue={
+                        row.priceCents == null ? '' : row.priceCents / 100
+                      }
+                      onChange={(event) =>
+                        update(row.key, {
+                          priceCents: price(event.target.value),
+                        })
+                      }
+                    />
+                  </label>
                 </div>
-              )}
-            </fieldset>
-          ))}
+                {saved && (
+                  <dl
+                    className="product-variant-stock"
+                    aria-label="Stock guardado de la variante"
+                  >
+                    <div>
+                      <dt>Respaldo</dt>
+                      <dd>{saved.reserve ?? 0}</dd>
+                    </div>
+                    {(saved.posReserved ?? 0) > 0 && (
+                      <div>
+                        <dt>Reservado en ventas</dt>
+                        <dd>{saved.posReserved}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>Disponible</dt>
+                      <dd>
+                        {saved.counted -
+                          (saved.reserve ?? 0) -
+                          (saved.posReserved ?? 0)}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+                {rows.length > 1 && (
+                  <div className="shipping-form-actions">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRows((current) =>
+                          current.filter((item) => item.key !== row.key),
+                        )
+                      }
+                    >
+                      Quitar variante
+                    </button>
+                  </div>
+                )}
+              </fieldset>
+            );
+          })}
         </fieldset>
         <fieldset
           className="orders-table catalog-card backoffice-block"
@@ -1339,22 +1373,20 @@ function ProductEditor({
                     </select>
                   </label>
                 )}
+                <button
+                  type="button"
+                  className="product-cover-button"
+                  aria-pressed={photo.cover}
+                  onClick={() => selectCover(index)}
+                >
+                  {photo.cover ? 'Portada seleccionada' : 'Seleccionar portada'}
+                </button>
                 {photo.collage && (
                   <button type="button" onClick={() => setCollageIndex(index)}>
                     Editar collage
                   </button>
                 )}
                 <div className="shipping-row-actions product-photo-actions">
-                  <button
-                    type="button"
-                    className="product-cover-button"
-                    aria-pressed={photo.cover}
-                    onClick={() => selectCover(index)}
-                  >
-                    {photo.cover
-                      ? 'Portada seleccionada'
-                      : 'Seleccionar portada'}
-                  </button>
                   <button
                     type="button"
                     onClick={() =>

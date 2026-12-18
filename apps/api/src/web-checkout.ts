@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Prisma, PrismaClient } from './generated/prisma/client.js';
@@ -37,7 +38,7 @@ async function record(tx: Prisma.TransactionClient, id: string, stage: number) {
 
 export function createWebCheckoutController(
   db: PrismaClient | undefined,
-  requireAdmin: (cookie?: string) => Promise<void>,
+  requireAdmin: (cookie?: string) => Promise<{ name: string }>,
 ) {
   function database() {
     if (!db) throw new ServiceUnavailableException();
@@ -179,6 +180,9 @@ export function createWebCheckoutController(
             number: previous.number,
             subtotalCents: previous.subtotalCents,
             logisticsCents: previous.logisticsCents,
+            lines: previous.lines,
+            delivery: previous.delivery,
+            payment: previous.payment,
           };
         let logisticsCents = 0;
         let insuranceMinimumCents: number | null = null;
@@ -236,6 +240,12 @@ export function createWebCheckoutController(
             ...line,
             cents,
             product: variant.product.name,
+            productId: variant.productId,
+            size: names.get(variant.sizeId),
+            color: names.get(variant.colorId),
+            pattern: variant.patternId
+              ? names.get(variant.patternId)
+              : undefined,
             variant: [variant.sizeId, variant.patternId, variant.colorId]
               .flatMap((key) =>
                 key && names.has(key) ? [names.get(key)!] : [],
@@ -277,8 +287,105 @@ export function createWebCheckoutController(
                 : 'pending_delivery_quote',
           },
         });
-        return { number: created.number, subtotalCents, logisticsCents };
+        return {
+          number: created.number,
+          subtotalCents,
+          logisticsCents,
+          lines: snapshot,
+          delivery,
+          payment,
+        };
       });
+    }
+
+    @Get('admin/web-orders')
+    async listOrders(
+      @Headers('cookie') cookie: string | undefined,
+      @Query() query: Record<string, unknown>,
+    ) {
+      await requireAdmin(cookie);
+      const db = database();
+      const where: Prisma.WebOrderWhereInput = {};
+      if (typeof query.number === 'string' && query.number) {
+        if (
+          !/^\d{1,10}$/.test(query.number) ||
+          Number(query.number) > 2147483647
+        )
+          return { orders: [], total: 0 };
+        where.number = Number(query.number);
+      }
+      if (typeof query.status === 'string' && query.status)
+        where.status = query.status;
+      if (typeof query.delivery === 'string' && query.delivery)
+        where.delivery = query.delivery;
+      if (typeof query.payment === 'string' && query.payment)
+        where.payment = query.payment;
+      const date = (value: unknown) => {
+        if (value == null || value === '') return undefined;
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+          throw new BadRequestException('Ingresá fechas válidas.');
+        const midnight = new Date(value + 'T00:00:00.000Z');
+        if (
+          !Number.isFinite(midnight.getTime()) ||
+          midnight.toISOString().slice(0, 10) !== value
+        )
+          throw new BadRequestException('Ingresá fechas válidas.');
+        return new Date(value + 'T00:00:00-03:00');
+      };
+      const from = date(query.from);
+      const to = date(query.to);
+      if (from && to && from > to)
+        throw new BadRequestException(
+          'Desde debe ser anterior o igual a Hasta.',
+        );
+      if (from || to)
+        where.createdAt = {
+          gte: from,
+          lt: to ? new Date(to.getTime() + day) : undefined,
+        };
+      if (query.print === 'pending') where.printedAt = null;
+      if (query.print === 'printed') where.printedAt = { not: null };
+      if (query.batch === 'filtered' || query.batch === 'selected') {
+        if (query.batch === 'selected') {
+          const raw = typeof query.ids === 'string' ? query.ids.split(',') : [];
+          if (
+            !raw.length ||
+            raw.length > 300 ||
+            raw.some(
+              (value) =>
+                !/^\d{1,10}$/.test(value) ||
+                Number(value) < 1 ||
+                Number(value) > 2147483647,
+            )
+          )
+            throw new BadRequestException('Seleccioná entre 1 y 300 pedidos.');
+          where.number = { in: raw.map(Number) };
+        }
+        const orders = await db.webOrder.findMany({
+          where,
+          orderBy: { number: 'desc' },
+          take: 301,
+        });
+        if (orders.length > 300)
+          throw new BadRequestException(
+            'El lote supera los 300 pedidos. Acotá los filtros y volvé a intentar.',
+          );
+        return { orders, total: orders.length };
+      }
+      const requested = Number(query.page);
+      const page = Number.isInteger(requested)
+        ? Math.max(1, Math.min(1000000, requested))
+        : 1;
+      const [orders, total] = await db.$transaction([
+        db.webOrder.findMany({
+          where,
+          orderBy: { number: 'desc' },
+          skip: (page - 1) * 25,
+          take: 25,
+        }),
+        db.webOrder.count({ where }),
+      ]);
+      return { orders, total };
     }
 
     @Get('admin/storefront-performance')
@@ -317,6 +424,136 @@ export function createWebCheckoutController(
           }),
         ]);
       return { stages, inactive24, inactive7, resumed, orders };
+    }
+
+    @Post('admin/web-orders/:number/edit')
+    async editOrder(
+      @Param('number') value: string,
+      @Headers('cookie') cookie: string | undefined,
+      @Body() body: Record<string, unknown>,
+    ) {
+      const actor = await requireAdmin(cookie);
+      const number = Number(value);
+      if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647)
+        throw new BadRequestException();
+      return database().$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(98342)`;
+        const order = await tx.webOrder.findUnique({ where: { number } });
+        if (!order) throw new NotFoundException();
+        if (
+          !['pending_payment', 'pending_delivery_quote'].includes(order.status)
+        )
+          throw new ConflictException(
+            'Solo pueden editarse pedidos pendientes.',
+          );
+        if (body.editedAt !== (order.editedAt?.toISOString() ?? null))
+          throw new ConflictException(
+            'El pedido cambió. Cerrá el detalle y volvé a abrirlo.',
+          );
+        const details = order.details as Record<string, string>;
+        const fields = body.details as Record<string, unknown> | undefined;
+        const changes = {
+          firstName: text(fields?.firstName, 100),
+          lastName: text(fields?.lastName, 100),
+          email: text(fields?.email, 254),
+          phone: text(fields?.phone, 40),
+          notes: text(fields?.notes, 600, false),
+          ...(order.delivery !== 'pickup'
+            ? {
+                province: text(fields?.province, 80),
+                address: text(fields?.address, 200),
+                apartment: text(fields?.apartment, 100, false),
+                city: text(fields?.city, 100),
+                postalCode: text(fields?.postalCode, 16),
+              }
+            : {}),
+          ...(order.delivery === 'transport'
+            ? { transport: text(fields?.transport, 150) }
+            : {}),
+        };
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(changes.email))
+          throw new BadRequestException('Revisá el correo electrónico.');
+        if (
+          order.delivery === 'moto' &&
+          !['Buenos Aires', 'Ciudad Autónoma de Buenos Aires'].includes(
+            changes.province ?? '',
+          )
+        )
+          throw new BadRequestException('La moto se coordina en CABA o GBA.');
+        const changed = Object.entries(changes).flatMap(([field, after]) => {
+          const before = details[field] ?? '';
+          return before === after ? [] : [{ field, before, after }];
+        });
+        if (!changed.length) return order;
+        const now = new Date();
+        return tx.webOrder.update({
+          where: { number },
+          data: {
+            details: { ...details, ...changes },
+            editedAt: now,
+            editHistory: [
+              ...(Array.isArray(order.editHistory) ? order.editHistory : []),
+              { actor: actor.name, date: now.toISOString(), changes: changed },
+            ],
+            reprintRequired: order.printedAt != null || order.reprintRequired,
+            printedAt: null,
+          },
+        });
+      });
+    }
+
+    @Post('admin/web-orders/printed-batch')
+    async printedBatch(
+      @Headers('cookie') cookie: string | undefined,
+      @Body() body: unknown,
+    ) {
+      await requireAdmin(cookie);
+      if (!Array.isArray(body) || !body.length || body.length > 300)
+        throw new BadRequestException();
+      const rows = body.map((entry: unknown) => {
+        const row = entry as {
+          number?: number;
+          editedAt?: string | null;
+        } | null;
+        if (
+          typeof row?.number !== 'number' ||
+          !Number.isSafeInteger(row.number) ||
+          row.number < 1 ||
+          row.number > 2147483647 ||
+          (row.editedAt !== null &&
+            (typeof row.editedAt !== 'string' ||
+              !Number.isFinite(Date.parse(row.editedAt))))
+        )
+          throw new BadRequestException();
+        return { number: row.number, editedAt: row.editedAt };
+      });
+      const result = await database().webOrder.updateMany({
+        where: { OR: rows },
+        data: { printedAt: new Date(), reprintRequired: false },
+      });
+      return { marked: result.count };
+    }
+
+    @Post('admin/web-orders/:number/printed')
+    async markPrinted(
+      @Param('number') value: string,
+      @Headers('cookie') cookie?: string,
+    ) {
+      await requireAdmin(cookie);
+      const number = Number(value);
+      if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647)
+        throw new BadRequestException();
+      const db = database();
+      await db.webOrder.updateMany({
+        where: { number, printedAt: null },
+        data: { printedAt: new Date(), reprintRequired: false },
+      });
+      const order = await db.webOrder.findUnique({
+        where: { number },
+        select: { printedAt: true },
+      });
+      if (!order) throw new NotFoundException();
+      return order;
     }
 
     @Post('admin/web-orders/:number/cancel')

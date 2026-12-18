@@ -31,7 +31,7 @@ type Report = {
       createdAt: string;
       totalCents: number;
       units: number;
-      balanceCents: number;
+      balanceCents: number | null;
     }[];
     payments: {
       saleId: number;
@@ -150,7 +150,7 @@ function exportReport(
       sale.station,
       sale.units,
       amount(sale.totalCents),
-      amount(sale.balanceCents),
+      sale.balanceCents === null ? '—' : amount(sale.balanceCents),
       '',
       '',
     ]),

@@ -204,6 +204,7 @@ model PosPayment {
   method String
   cents Int
   reference String?
+  proofImage String?
   actorId String
   createdAt DateTime @default(now())
 }
@@ -264,6 +265,10 @@ model WebOrder {
   insuranceMinimumCents Int?
   status String
   createdAt DateTime @default(now())
+  printedAt DateTime?
+  editedAt DateTime?
+  editHistory Json @default("[]")
+  reprintRequired Boolean @default(false)
 }
 
 model WebShippingRates {

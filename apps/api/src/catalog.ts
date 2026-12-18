@@ -62,6 +62,20 @@ function colorHex(value: unknown) {
     );
   return value.toUpperCase();
 }
+function patternThumbnail(value: unknown) {
+  const image = string(value, 93400);
+  if (
+    image &&
+    !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(image)
+  )
+    throw new BadRequestException('Elegí una imagen PNG, JPG o WebP.');
+  if (
+    image &&
+    Buffer.from(image.slice(image.indexOf(',') + 1), 'base64').length > 70000
+  )
+    throw new BadRequestException('La miniatura debe pesar como máximo 70 KB.');
+  return image;
+}
 const kindNames = ['size', 'color', 'pattern'];
 
 type GalleryPhoto = {
@@ -241,20 +255,7 @@ export function createCatalogController(
       const kind = string(input.kind, 12);
       if (!kindNames.includes(kind)) throw new BadRequestException();
       const name = string(input.name, 80).toLocaleUpperCase('es-AR');
-      const image = kind === 'pattern' ? string(input.image, 93400) : null;
-      if (
-        image &&
-        !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(image)
-      )
-        throw new BadRequestException('Elegí una imagen PNG, JPG o WebP.');
-      if (
-        image &&
-        Buffer.from(image.slice(image.indexOf(',') + 1), 'base64').length >
-          70000
-      )
-        throw new BadRequestException(
-          'La miniatura debe pesar como máximo 70 KB.',
-        );
+      const image = kind === 'pattern' ? patternThumbnail(input.image) : null;
       return db.catalogAttribute
         .create({
           data: {
@@ -268,6 +269,34 @@ export function createCatalogController(
         .catch((error: { code?: string }) => {
           if (error.code === 'P2002')
             throw new ConflictException('Ese valor ya existe en Catálogo.');
+          throw error;
+        });
+    }
+
+    @Patch('patterns/:id')
+    async updatePattern(
+      @Headers('cookie') cookie: string | undefined,
+      @Headers('origin') origin: string | undefined,
+      @Param('id') id: string,
+      @Body() body: unknown,
+    ) {
+      const { db } = await access(cookie, origin ?? '');
+      const input = object(body);
+      const name = string(input.name, 80).toLocaleUpperCase('es-AR');
+      const image =
+        input.image === undefined ? undefined : patternThumbnail(input.image);
+      return db.catalogAttribute
+        .update({
+          where: { id, kind: 'pattern' },
+          data: { name, image },
+        })
+        .catch((error: { code?: string }) => {
+          if (error.code === 'P2002')
+            throw new ConflictException(
+              'Ya existe un estampado con ese nombre.',
+            );
+          if (error.code === 'P2025')
+            throw new NotFoundException('El estampado ya no está disponible.');
           throw error;
         });
     }

@@ -1,3 +1,5 @@
+import { groupLines } from '../compartido/group-lines';
+import { SalePayments } from './sale-payments';
 import { BusyLabel, LoadingStatus } from '../compartido/backoffice-feedback';
 import { deliveryLabels } from './delivery-status';
 import { BackofficePagination } from '../compartido/backoffice-pagination';
@@ -98,12 +100,16 @@ const titles = {
 const statusLabels: Record<string, string> = {
   awaiting_transfer: 'Pendiente de pago',
   discrepancy: 'Con diferencia',
-  reserved: 'Pendiente de control',
+  reserved: 'Pendiente de cobro',
+  issued: 'Emitido',
   controlled: 'Pendiente de cobro',
   paid: 'Pagado',
   collected: 'Entregado',
   cancelled: 'Cancelado',
 };
+const canFinalizeTikTok = (sale: Sale) =>
+  sale.channel === 'tiktok' &&
+  ['awaiting_transfer', 'reserved', 'controlled'].includes(sale.status);
 const saleStatus = (sale: Sale) =>
   sale.channel === 'tiktok' && sale.status === 'controlled'
     ? 'Pagado · Pendiente de cierre'
@@ -207,6 +213,7 @@ export function SalesDesk({
   const transferDialog = useRef<HTMLDialogElement>(null);
   const [transferConfirmed, setTransferConfirmed] = useState(false);
   const reserveDialog = useRef<HTMLDialogElement>(null);
+  const printTicketDialog = useRef<HTMLDialogElement>(null);
   const productSearch = useRef<HTMLInputElement>(null);
   const [latestSale, setLatestSale] = useState<Sale>();
   const [defaultMatrix, setDefaultMatrix] = useState(true);
@@ -260,13 +267,15 @@ export function SalesDesk({
         image.decode().catch(() => undefined),
       ),
     ]);
+    if (printTicketDialog.current?.open) printTicketDialog.current.close();
     window.print();
   }
+  const controlTicketHeading = useRef<HTMLHeadingElement>(null);
   const controlDialog = useRef<HTMLDialogElement>(null);
   const differenceDialog = useRef<HTMLDialogElement>(null);
   const [reportedDifference, setReportedDifference] = useState<number>();
   const [reviewMode, setReviewMode] = useState<'' | 'digital' | 'paper'>('');
-  const [sentToCashier, setSentToCashier] = useState<number>();
+  const [controlNotice, setControlNotice] = useState('');
   const [activeId, setActiveId] = useState<number>();
   const [checked, setChecked] = useState<string[]>([]);
   const [method, setMethod] = useState('Efectivo');
@@ -424,6 +433,17 @@ export function SalesDesk({
       ? (controlQueue?.sales ?? [])
       : sales
   ).find(({ id }) => id === activeId);
+  const controlTicketId = role === 'control' ? active?.id : undefined;
+  useEffect(() => {
+    if (
+      controlTicketId === undefined ||
+      !window.matchMedia('(max-width: 900px)').matches
+    )
+      return;
+    const heading = controlTicketHeading.current;
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'start' });
+  }, [controlTicketId]);
   const holdNote = active?.revisions
     ?.filter((entry) => entry.action === 'delivery:ready_handover:hold')
     .at(-1)?.reason;
@@ -502,12 +522,16 @@ export function SalesDesk({
         })),
       });
       setTicket(sale);
+      setSales((previous) => [
+        sale,
+        ...previous.filter(({ id }) => id !== sale.id),
+      ]);
       setSuccess(
         sale.status === 'awaiting_transfer'
           ? 'Reserva #' + sale.id + ' confirmada. Quedó pendiente de pago.'
           : 'Venta #' +
               sale.id +
-              ' confirmada. Stock reservado. Ya podés imprimir.',
+              ' confirmada. Stock descontado. Ya podés imprimir.',
       );
       setLatestSale(sale.status === 'awaiting_transfer' ? undefined : sale);
       setMatrixOverride(undefined);
@@ -519,7 +543,8 @@ export function SalesDesk({
       setSelected('');
       setSeller('');
       reserveDialog.current?.close();
-      productSearch.current?.focus();
+      if (sale.status === 'awaiting_transfer') productSearch.current?.focus();
+      else printTicketDialog.current?.showModal();
       setRequestId(crypto.randomUUID());
       setCart([]);
       setCustomer(undefined);
@@ -529,15 +554,22 @@ export function SalesDesk({
     });
   }
 
+  function openTikTokFinalization(sale: Sale) {
+    setError('');
+    setTransferConfirmed(false);
+    flushSync(() => setTicket(sale));
+    transferDialog.current?.showModal();
+  }
+
   function transition(id: number, action: string, data?: object) {
     void run(async () => {
       const updatedSale = await request<Sale>('sales/' + id, {
         action,
         ...data,
       });
-      if (action === 'verify-transfer')
+      if (action === 'finalize-tiktok')
         setSuccess(
-          'Transferencia del ticket #' + id + ' registrada. Enviado a Control.',
+          'Venta TikTok #' + id + ' finalizada. Pendiente de preparación.',
         );
       if (action === 'pay')
         setSuccess(
@@ -551,13 +583,13 @@ export function SalesDesk({
         setSuccess('Ticket #' + id + ' finalizado. Pendiente de preparación.');
       if (action === 'cancel')
         setSuccess('Ticket #' + id + ' cancelado. Stock liberado.');
-      if (action === 'verify-transfer') transferDialog.current?.close();
+      if (action === 'finalize-tiktok') transferDialog.current?.close();
       if (action === 'cancel') cancelTicketDialog.current?.close();
       if (action === 'cancel')
         setLatestSale((previous) =>
           previous?.id === id ? undefined : previous,
         );
-      if (action === 'verify-transfer' || action === 'cancel') {
+      if (action === 'finalize-tiktok' || action === 'cancel') {
         setSales((previous) =>
           previous.map((sale) => (sale.id === id ? updatedSale : sale)),
         );
@@ -566,12 +598,16 @@ export function SalesDesk({
       if (action === 'control' || action === 'report-difference') {
         if (action === 'control') {
           controlDialog.current?.close();
-          setSentToCashier(id);
+          setControlNotice(
+            updatedSale.status === 'paid'
+              ? 'Ticket #' + id + ' controlado. Listo para entregar.'
+              : 'Ticket #' + id + ' controlado. Pendiente de cobro.',
+          );
           setReportedDifference(undefined);
         } else {
           differenceDialog.current?.close();
           setReportedDifference(id);
-          setSentToCashier(undefined);
+          setControlNotice('');
         }
         setActiveId(undefined);
         setQueue(
@@ -588,6 +624,15 @@ export function SalesDesk({
           page: number;
         }>(queuePath + queueKey);
         setQueue({ ...updated, key: queueKey });
+      }
+      if (action === 'confirm-external-payment') {
+        setControlNotice(
+          'Cobro del ticket #' + id + ' confirmado. Listo para entregar.',
+        );
+        setActiveId(undefined);
+        setTicketQuery('');
+        setQueuePage(1);
+        setDeliveryQueue('ready');
       }
       if (role === 'cashier') {
         const updated = await request<{
@@ -635,10 +680,9 @@ export function SalesDesk({
           Administración.
         </p>
       )}
-      {role === 'control' && sentToCashier !== undefined && (
+      {role === 'control' && controlNotice && (
         <p className="backoffice-success" role="status">
-          Ticket <strong>#{sentToCashier}</strong> enviado a Caja. Ya está
-          disponible para cobrar.
+          {controlNotice}
         </p>
       )}
       {role === 'pos' && (
@@ -770,22 +814,28 @@ export function SalesDesk({
                   <h3>{currentProduct.name}</h3>
                   <fieldset className="sales-variant-group">
                     <legend>Talle</legend>
-                    <div className="sales-variant-chips">
-                      {sizes.map((id) => (
-                        <button
-                          type="button"
-                          key={id}
-                          aria-pressed={size === id}
-                          onClick={() => {
-                            if (size === id) return;
-                            setSize(id);
-                            setPattern('');
-                            setSelected('');
-                          }}
-                        >
-                          {attribute(id)?.name}
-                        </button>
-                      ))}
+                    <div className="sales-variant-chips sales-size-chips">
+                      {sizes.map((id) => {
+                        const name = attribute(id)?.name ?? '';
+                        return (
+                          <button
+                            type="button"
+                            key={id}
+                            className={
+                              name.length <= 3 ? 'sales-size-circle' : undefined
+                            }
+                            aria-pressed={size === id}
+                            onClick={() => {
+                              if (size === id) return;
+                              setSize(id);
+                              setPattern('');
+                              setSelected('');
+                            }}
+                          >
+                            {name}
+                          </button>
+                        );
+                      })}
                     </div>
                   </fieldset>
                   {patterns.length > 0 && (
@@ -1051,33 +1101,41 @@ export function SalesDesk({
                 >
                   {channel === 'tiktok'
                     ? 'Guardar reserva de TikTok'
-                    : 'Confirmar y reservar stock'}
+                    : 'Confirmar venta'}
                 </button>
-                <button
-                  type="button"
-                  disabled={!latestSale || pending}
-                  onClick={() => {
-                    if (latestSale) void printSale(latestSale, 'batch');
-                  }}
-                >
-                  {latestSale
-                    ? 'Imprimir ticket #' + latestSale.id
-                    : 'Imprimir ticket'}
-                </button>
+                {channel === 'pos' && (
+                  <button
+                    type="button"
+                    disabled={!latestSale || pending}
+                    onClick={() => {
+                      if (latestSale) void printSale(latestSale, 'batch');
+                    }}
+                  >
+                    {latestSale
+                      ? 'Imprimir ticket #' + latestSale.id
+                      : 'Imprimir ticket'}
+                  </button>
+                )}
               </div>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={includeMatrix}
-                  onChange={(event) => setMatrixOverride(event.target.checked)}
-                />{' '}
-                Incluir matriz para Control
-              </label>
-              {latestSale && (
-                <p className="sales-print-copies">
-                  Orden de impresión: 1. Cliente · 2. Caja
-                  {includeMatrix && ' · 3. Matriz de Control'}
-                </p>
+              {channel === 'pos' && (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={includeMatrix}
+                      onChange={(event) =>
+                        setMatrixOverride(event.target.checked)
+                      }
+                    />{' '}
+                    Incluir matriz para Control
+                  </label>
+                  {latestSale && (
+                    <p className="sales-print-copies">
+                      1.º Copia para Caja · 2.º Duplicado
+                      {includeMatrix && ' + matriz de Control'}
+                    </p>
+                  )}
+                </>
               )}
             </form>
           </div>
@@ -1108,6 +1166,16 @@ export function SalesDesk({
                     ? 'Ver reserva'
                     : 'Ver ticket'}
                 </button>
+                {canFinalizeTikTok(sale) && (
+                  <button
+                    type="button"
+                    className="primary-button"
+                    disabled={pending}
+                    onClick={() => openTikTokFinalization(sale)}
+                  >
+                    Finalizar venta
+                  </button>
+                )}
               </div>
             ))}
             <dialog
@@ -1173,19 +1241,17 @@ export function SalesDesk({
                   </div>
                   {error && <p role="alert">{error}</p>}
                   <div className="sales-cart-actions">
-                    {ticket.status === 'awaiting_transfer' ? (
+                    {canFinalizeTikTok(ticket) && (
                       <button
                         type="button"
+                        className="primary-button"
                         disabled={pending}
-                        onClick={() => {
-                          setError('');
-                          setTransferConfirmed(false);
-                          transferDialog.current?.showModal();
-                        }}
+                        onClick={() => openTikTokFinalization(ticket)}
                       >
-                        Verificar transferencia
+                        Finalizar venta
                       </button>
-                    ) : (
+                    )}
+                    {ticket.channel !== 'tiktok' &&
                       ticket.status !== 'cancelled' && (
                         <button
                           type="button"
@@ -1194,9 +1260,8 @@ export function SalesDesk({
                         >
                           Reimprimir ticket
                         </button>
-                      )
-                    )}
-                    {['reserved', 'awaiting_transfer'].includes(
+                      )}
+                    {['issued', 'reserved', 'awaiting_transfer'].includes(
                       ticket.status,
                     ) &&
                       !ticket.payments.length && (
@@ -1228,7 +1293,7 @@ export function SalesDesk({
                         event.preventDefault();
                         if (
                           !pending &&
-                          ['reserved', 'awaiting_transfer'].includes(
+                          ['issued', 'reserved', 'awaiting_transfer'].includes(
                             ticket.status,
                           ) &&
                           !ticket.payments.length
@@ -1258,9 +1323,11 @@ export function SalesDesk({
                           className="primary-button"
                           disabled={
                             pending ||
-                            !['reserved', 'awaiting_transfer'].includes(
-                              ticket.status,
-                            ) ||
+                            ![
+                              'issued',
+                              'reserved',
+                              'awaiting_transfer',
+                            ].includes(ticket.status) ||
                             ticket.payments.length > 0
                           }
                         >
@@ -1278,19 +1345,28 @@ export function SalesDesk({
         </>
       )}
       {(role === 'control' || role === 'cashier') && (
-        <div className="sales-columns">
+        <div
+          className={
+            role === 'control'
+              ? 'sales-columns sales-control-columns'
+              : 'sales-columns'
+          }
+        >
           <section className="sales-panel">
             <h2>
               {deliveryQueue === 'hold'
                 ? 'Retiran luego'
-                : deliveryQueue
-                  ? 'Listos para entregar'
-                  : 'Tickets pendientes'}
+                : deliveryQueue === 'payment'
+                  ? 'Pendientes de cobro'
+                  : deliveryQueue
+                    ? 'Listos para entregar'
+                    : 'Tickets pendientes'}
             </h2>
             {role === 'control' && (
               <div className="sales-cart-actions">
                 {[
                   ['', 'Por controlar'],
+                  ['payment', 'Pendientes de cobro'],
                   ['ready', 'Listos para entregar'],
                   ['hold', 'Retiran luego'],
                 ].map(([value, title]) => (
@@ -1397,7 +1473,12 @@ export function SalesDesk({
           </section>
           {active && (
             <section className="sales-panel sales-fields">
-              <h2>Ticket #{active.id}</h2>
+              <h2
+                ref={role === 'control' ? controlTicketHeading : undefined}
+                tabIndex={role === 'control' ? -1 : undefined}
+              >
+                Ticket #{active.id}
+              </h2>
               {role === 'control' && (
                 <p className="control-ticket-summary">
                   <strong>POS {active.station}</strong> ·{' '}
@@ -1412,13 +1493,44 @@ export function SalesDesk({
               <p>
                 {active.customerName} · {active.seller}
               </p>
-              {role === 'control' && deliveryQueue ? (
+              {role === 'control' && deliveryQueue === 'payment' ? (
+                <>
+                  <SalePayments
+                    totalCents={active.totalCents}
+                    payments={active.payments}
+                  />
+                  <ControlMatrix sale={active} />
+                  <p>
+                    Confirmá que el comprobante corresponde a este ticket y
+                    cubre el saldo pendiente.
+                  </p>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    disabled={pending || balance < 0}
+                    onClick={() =>
+                      void transition(active.id, 'confirm-external-payment', {
+                        verified: true,
+                        cents: balance,
+                      })
+                    }
+                  >
+                    <BusyLabel busy={pending} loading="Confirmando…">
+                      Confirmar cobro externo
+                    </BusyLabel>
+                  </button>
+                </>
+              ) : role === 'control' && deliveryQueue ? (
                 <>
                   <p>
                     <strong>
                       {deliveryLabels[active.deliveryStatus ?? '']}
                     </strong>
                   </p>
+                  <SalePayments
+                    totalCents={active.totalCents}
+                    payments={active.payments}
+                  />
                   {deliveryQueue === 'hold' && holdNote && (
                     <p>Nota de retiro: {holdNote}</p>
                   )}
@@ -1470,7 +1582,7 @@ export function SalesDesk({
                       controlDialog.current?.showModal();
                     }}
                   >
-                    Enviar a Caja
+                    Finalizar control
                   </button>
                   <button
                     type="button"
@@ -1506,8 +1618,8 @@ export function SalesDesk({
                         Informar diferencia · Ticket #{active.id}
                       </h2>
                       <p>
-                        Administración revisará el ticket antes de que pueda
-                        pasar a Caja.
+                        Administración revisará la diferencia y devolverá el
+                        ticket a Control.
                       </p>
                       <label>
                         ¿Qué encontraste?
@@ -1566,11 +1678,12 @@ export function SalesDesk({
                       }}
                     >
                       <h2 id="control-confirm-title">
-                        Enviar ticket #{active.id} a Caja
+                        Finalizar control del ticket #{active.id}
                       </h2>
                       <p>
-                        Al confirmar, el ticket sale de Pendientes y queda
-                        disponible para cobrar.
+                        {active.channel === 'tiktok' && balance === 0
+                          ? 'La transferencia ya está verificada. El ticket quedará en Listos para entregar.'
+                          : 'El ticket quedará en Pendientes de cobro. Cuando el cliente vuelva con el comprobante, verificá el cobro externo para registrar la entrega o dejarlo en Retira luego.'}
                       </p>
                       <fieldset
                         disabled={pending}
@@ -1623,8 +1736,8 @@ export function SalesDesk({
                           className="primary-button"
                           disabled={pending || !reviewMode}
                         >
-                          <BusyLabel busy={pending} loading="Enviando…">
-                            Confirmar y enviar a Caja
+                          <BusyLabel busy={pending} loading="Guardando…">
+                            Confirmar control
                           </BusyLabel>
                         </button>
                       </div>
@@ -1633,9 +1746,10 @@ export function SalesDesk({
                 </>
               ) : (
                 <>
-                  <p>
-                    Total {money(active.totalCents)} · Saldo {money(balance)}
-                  </p>
+                  <SalePayments
+                    totalCents={active.totalCents}
+                    payments={active.payments}
+                  />
                   <div className="sales-table">
                     <table>
                       <caption>Prendas del ticket vigente</caption>
@@ -1698,11 +1812,6 @@ export function SalesDesk({
                       </ol>
                     </details>
                   )}
-                  {active.payments.map((payment) => (
-                    <p key={payment.id}>
-                      {payment.method} · {money(payment.cents)}
-                    </p>
-                  ))}
                   {active.channel === 'tiktok' && balance === 0 ? (
                     <button
                       type="button"
@@ -1716,7 +1825,7 @@ export function SalesDesk({
                     </button>
                   ) : (
                     <form
-                      className="sales-fields"
+                      className="sales-fields sales-payment-form"
                       onSubmit={(event) => {
                         event.preventDefault();
                         transition(active.id, 'pay', {
@@ -1727,6 +1836,7 @@ export function SalesDesk({
                         });
                       }}
                     >
+                      <h3>Registrar un pago</h3>
                       <label>
                         Método de pago
                         <select
@@ -2032,7 +2142,7 @@ export function SalesDesk({
           )}
         </dialog>
       )}
-      {role === 'pos' && ticket?.status === 'awaiting_transfer' && (
+      {role === 'pos' && ticket && canFinalizeTikTok(ticket) && (
         <dialog
           className="sales-cart-editor"
           ref={transferDialog}
@@ -2049,14 +2159,14 @@ export function SalesDesk({
                 'reference',
               );
               if (transferConfirmed && !pending)
-                transition(ticket.id, 'verify-transfer', {
+                transition(ticket.id, 'finalize-tiktok', {
                   verified: true,
                   reference,
                 });
             }}
           >
             <h2 id="tiktok-transfer-title">
-              Verificar transferencia · Ticket #{ticket.id}
+              Finalizar venta TikTok · Ticket #{ticket.id}
             </h2>
             <p>
               Total <strong>{money(ticket.totalCents)}</strong>
@@ -2088,7 +2198,7 @@ export function SalesDesk({
                 disabled={!transferConfirmed || pending}
               >
                 <BusyLabel busy={pending} loading="Registrando pago…">
-                  Registrar pago y enviar a Control
+                  Finalizar venta
                 </BusyLabel>
               </button>
             </div>
@@ -2105,7 +2215,17 @@ export function SalesDesk({
           }}
         >
           <form className="sales-panel sales-fields" onSubmit={confirmSale}>
-            <h2 id="reserve-title">Confirmar reserva de stock</h2>
+            <h2 id="reserve-title">
+              {channel === 'tiktok'
+                ? 'Confirmar reserva de stock'
+                : 'Confirmar venta'}
+            </h2>
+            {channel === 'pos' && (
+              <p>
+                Al confirmar, se descuenta el stock y el ticket queda listo para
+                emitir.
+              </p>
+            )}
             <p>
               <strong>
                 {channel === 'tiktok' ? 'TikTok Live' : 'Punto de venta'}
@@ -2122,7 +2242,7 @@ export function SalesDesk({
             </p>
             <ul
               className="sales-cart-list"
-              aria-label="Prendas a reservar"
+              aria-label="Prendas del ticket"
               tabIndex={0}
             >
               {cart.map((row) => (
@@ -2164,20 +2284,54 @@ export function SalesDesk({
                 disabled={pending || !cart.length}
               >
                 <BusyLabel busy={pending} loading="Reservando…">
-                  Confirmar reserva
+                  {channel === 'tiktok'
+                    ? 'Confirmar reserva'
+                    : 'Confirmar ticket'}
                 </BusyLabel>
               </button>
             </div>
           </form>
         </dialog>
       )}
+      {role === 'pos' && (
+        <dialog
+          className="sales-cart-editor sales-issue-dialog"
+          ref={printTicketDialog}
+          aria-labelledby="print-ticket-title"
+          onClose={() => productSearch.current?.focus()}
+        >
+          <section className="sales-panel">
+            <h2 id="print-ticket-title">Ticket confirmado</h2>
+            {latestSale && <p>Ticket #{latestSale.id} · Stock descontado</p>}
+            {error && <p role="alert">{error}</p>}
+            <div className="sales-cart-actions">
+              <button
+                type="button"
+                onClick={() => printTicketDialog.current?.close()}
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                className="primary-button"
+                disabled={!latestSale}
+                onClick={() => {
+                  if (latestSale) void printSale(latestSale, 'batch');
+                }}
+              >
+                Emitir ticket
+              </button>
+            </div>
+          </section>
+        </dialog>
+      )}
       {printJob && (
         <div className="pos-print-job">
-          {(printJob.format === 'batch' || printJob.format === 'customer') && (
-            <PosTicket sale={printJob.sale} cashierCopy={false} />
-          )}
           {(printJob.format === 'batch' || printJob.format === 'cashier') && (
             <PosTicket sale={printJob.sale} cashierCopy />
+          )}
+          {(printJob.format === 'batch' || printJob.format === 'customer') && (
+            <PosTicket sale={printJob.sale} cashierCopy={false} />
           )}
           {(printJob.format === 'matrix' ||
             (printJob.format === 'batch' && printJob.matrix)) && (
@@ -2328,17 +2482,6 @@ export function PosTicket({
     </article>
   );
 }
-function groupLines(lines: Line[], keyOf: (line: Line) => string) {
-  const groups = new Map<string, Line[]>();
-  for (const line of lines) {
-    const key = keyOf(line);
-    const group = groups.get(key);
-    if (group) group.push(line);
-    else groups.set(key, [line]);
-  }
-  return groups;
-}
-
 export function PrintedControlMatrix({ sale }: { sale: Sale }) {
   const products = groupLines(
     sale.lines,
@@ -2347,9 +2490,15 @@ export function PrintedControlMatrix({ sale }: { sale: Sale }) {
   const units = sale.lines.reduce((sum, line) => sum + line.quantity, 0);
   return (
     <article className="sales-print pos-ticket pos-control-copy">
-      <h1>Matriz de Control</h1>
+      <p className="pos-control-divider" aria-hidden="true">
+        _ _ _ _ _
+      </p>
       <p>
-        <strong>Ticket N.º {sale.id}</strong> · POS {sale.station}
+        <strong>Control interno de mercadería</strong>
+      </p>
+      <h1>Ticket N.º {sale.id}</h1>
+      <p>
+        POS {sale.station} · {sale.seller}
         {Boolean(sale.revisions?.length) &&
           ' · Revisión ' + ((sale.revisions?.length ?? 0) + 1)}
       </p>
@@ -2365,8 +2514,9 @@ export function PrintedControlMatrix({ sale }: { sale: Sale }) {
           modelos
         </strong>
       </p>
+      <p>Marcá cada casilla al verificar esa cantidad.</p>
       {[...products].map(([id, lines]) => (
-        <section key={id} className="pos-ticket-section">
+        <section key={id} className="pos-control-product">
           <h2>{lines[0]?.product}</h2>
           {[...groupLines(lines, (line) => line.pattern ?? '')].map(
             ([pattern, entries]) => {
@@ -2405,13 +2555,24 @@ export function PrintedControlMatrix({ sale }: { sale: Sale }) {
                               return (
                                 <tr key={color}>
                                   <th scope="row">{color}</th>
-                                  {columns.map((size) => (
-                                    <td key={size}>
-                                      {visible.find(
-                                        (line) => line.size === size,
-                                      )?.quantity ?? '—'}
-                                    </td>
-                                  ))}
+                                  {columns.map((size) => {
+                                    const line = visible.find(
+                                      (entry) => entry.size === size,
+                                    );
+                                    return (
+                                      <td key={size}>
+                                        {line && (
+                                          <span className="pos-control-quantity">
+                                            {line.quantity}
+                                            <span
+                                              className="pos-control-box"
+                                              aria-hidden="true"
+                                            />
+                                          </span>
+                                        )}
+                                      </td>
+                                    );
+                                  })}
                                   <td>
                                     {visible.reduce(
                                       (sum, line) => sum + line.quantity,
@@ -2432,6 +2593,20 @@ export function PrintedControlMatrix({ sale }: { sale: Sale }) {
           )}
         </section>
       ))}
+      <section className="pos-ticket-section pos-control-confirmation">
+        <h2>Confirmación final</h2>
+        <p className="pos-control-quantity">
+          <span className="pos-control-box" aria-hidden="true" />
+          <strong>
+            {units === 1
+              ? '1 unidad verificada'
+              : units + ' unidades verificadas'}
+          </strong>
+        </p>
+        <p className="pos-control-signature">
+          Controló <span aria-hidden="true" />
+        </p>
+      </section>
     </article>
   );
 }
@@ -2482,33 +2657,31 @@ function ControlMatrix({
                     const line = entries.find((entry) => entry.size === size);
                     return (
                       <td key={size}>
-                        {line ? (
-                          <>
+                        {line && checked && setChecked ? (
+                          <label className="control-quantity-check">
                             {line.quantity}
-                            {checked && setChecked && (
-                              <input
-                                type="checkbox"
-                                aria-label={
-                                  'Controlar ' +
-                                  product +
-                                  ' ' +
-                                  size +
-                                  ' ' +
-                                  line.color
-                                }
-                                checked={checked.includes(line.id)}
-                                onChange={(event) =>
-                                  setChecked(
-                                    event.target.checked
-                                      ? [...checked, line.id]
-                                      : checked.filter((id) => id !== line.id),
-                                  )
-                                }
-                              />
-                            )}
-                          </>
+                            <input
+                              type="checkbox"
+                              aria-label={
+                                'Controlar ' +
+                                product +
+                                ' ' +
+                                size +
+                                ' ' +
+                                line.color
+                              }
+                              checked={checked.includes(line.id)}
+                              onChange={(event) =>
+                                setChecked(
+                                  event.target.checked
+                                    ? [...checked, line.id]
+                                    : checked.filter((id) => id !== line.id),
+                                )
+                              }
+                            />
+                          </label>
                         ) : (
-                          '—'
+                          (line?.quantity ?? '—')
                         )}
                       </td>
                     );

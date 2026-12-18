@@ -9,12 +9,6 @@ export const deliveryLabels: Record<string, string> = {
   dispatched: 'Despachado',
 };
 
-export const depotTransitions: Record<string, string[]> = {
-  preparing: ['ready_pickup', 'ready_dispatch'],
-  ready_pickup: ['picked_up'],
-  ready_dispatch: ['dispatched'],
-};
-
 export function deliveryEvent(action: string) {
   const [kind, before, after] = action.split(':');
   return kind === 'delivery' && before && after

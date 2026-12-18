@@ -2103,3 +2103,126 @@ html:has(.shop-header:focus-within) {
     font-size: 0.76rem;
   }
 }
+
+.order-confirmation {
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 52rem);
+  margin-inline: auto;
+}
+.receipt-heading :is(h1, p),
+.receipt-coordination :is(h2, p),
+.receipt-details > h2,
+.receipt-product :is(h3, p) {
+  margin: 0;
+}
+.receipt-heading {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: start;
+}
+.receipt-heading h1 {
+  font-size: clamp(1.7rem, 4vw, 2.65rem);
+  line-height: 1.15;
+}
+.receipt-status {
+  border-radius: 999px;
+  background: var(--rose);
+  color: var(--brand-hover);
+  padding: 0.3rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.receipt-coordination,
+.receipt-details {
+  border-radius: 0.85rem;
+  border: 1px solid var(--line);
+  padding: clamp(0.8rem, 3vw, 1.3rem);
+}
+.receipt-coordination {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: start;
+  background: var(--rose);
+}
+.receipt-coordination h2,
+.receipt-details > h2 {
+  font-size: 1.15rem;
+}
+.receipt-coordination .shop-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 999px;
+}
+.receipt-product {
+  padding-block: 0.75rem;
+  border-block-end: 1px solid var(--line);
+}
+.receipt-product header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+.receipt-product header > strong {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.receipt-product h3 {
+  font-size: 0.95rem;
+}
+.receipt-product p {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.receipt-photo {
+  width: 3.25rem;
+  height: 4.25rem;
+  flex: none;
+  border-radius: 0.45rem;
+  overflow: hidden;
+  background: var(--soft);
+}
+.receipt-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.receipt-matrix {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.receipt-matrix table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.receipt-matrix :is(th, td) {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.receipt-matrix th:first-child {
+  text-align: left;
+}
+.receipt-matrix thead {
+  background: var(--soft);
+}
+.receipt-totals {
+  margin: 0.75rem 0 0;
+}
+.receipt-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+}
+.receipt-totals dd {
+  margin: 0;
+  text-align: right;
+}
+.receipt-total {
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+}

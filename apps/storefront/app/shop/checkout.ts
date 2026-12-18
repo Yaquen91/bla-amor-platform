@@ -65,3 +65,23 @@ export async function getShippingRates(
     throw new Error('No pudimos cargar el seguro y la logística.');
   return response.json() as Promise<ShippingRates>;
 }
+
+export type ReceiptLine = {
+  productId?: string;
+  product: string;
+  variant: string;
+  size?: string;
+  color?: string;
+  pattern?: string;
+  quantity: number;
+  cents: number;
+};
+
+export type OrderResult = {
+  number: number;
+  subtotalCents: number;
+  logisticsCents: number | null;
+  delivery: 'pickup' | 'transport' | 'moto';
+  payment: 'transfer' | 'seller';
+  lines: ReceiptLine[];
+};

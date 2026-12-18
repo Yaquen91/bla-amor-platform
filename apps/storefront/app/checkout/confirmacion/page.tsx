@@ -9,12 +9,7 @@ export default async function Confirmation({
   const { pedido } = await searchParams;
   return (
     <main className="shop-container shop-section shop-checkout">
-      <section className="checkout-panel checkout-summary">
-        <h1>
-          {pedido && /^\d{1,10}$/.test(pedido)
-            ? 'Confirmación del pedido'
-            : 'Tu pedido'}
-        </h1>
+      <section className="order-confirmation">
         <ReceiptDetails orderNumber={pedido} />
         <Link href="/tienda">Volver a la tienda</Link>
       </section>

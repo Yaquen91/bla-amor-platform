@@ -69,7 +69,7 @@ export function ReceiptSettings() {
       <section className="sales-panel">
         <h2>Vista previa de 80 mm</h2>
         <div className="sales-cart-actions" aria-label="Elegir copia">
-          {(['customer', 'cashier', 'matrix'] as const).map((value) => (
+          {(['cashier', 'customer', 'matrix'] as const).map((value) => (
             <button
               type="button"
               key={value}
@@ -77,7 +77,7 @@ export function ReceiptSettings() {
               onClick={() => setPreview(value)}
             >
               {value === 'customer'
-                ? 'Cliente'
+                ? 'Duplicado'
                 : value === 'cashier'
                   ? 'Caja'
                   : 'Control'}
@@ -116,9 +116,8 @@ export function ReceiptSettings() {
       >
         <h2>Configuración de impresión</h2>
         <ol>
-          <li>Comanda del cliente</li>
           <li>Copia para Caja</li>
-          {includeMatrix && <li>Matriz para Control</li>}
+          <li>Duplicado{includeMatrix && ' + matriz de Control'}</li>
         </ol>
         <label>
           <input

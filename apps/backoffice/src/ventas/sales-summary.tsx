@@ -1,9 +1,8 @@
+import { createPortal } from 'react-dom';
+import { SalePayments } from './sale-payments';
+import { OrderPrint } from '../pedidos/order-print';
 import { BusyLabel, LoadingStatus } from '../compartido/backoffice-feedback';
-import {
-  deliveryEvent,
-  deliveryLabels,
-  depotTransitions,
-} from './delivery-status';
+import { deliveryEvent, deliveryLabels } from './delivery-status';
 import { BackofficePagination } from '../compartido/backoffice-pagination';
 import { QuantityInput } from '../compartido/quantity-input';
 import { BackofficeSelect } from '../compartido/backoffice-select';
@@ -20,20 +19,27 @@ type Summary = {
     seller: string;
     customerName: string;
     status: string;
+    needsReview?: boolean;
     deliveryStatus?: string | null;
     totalCents: number;
     createdAt: string;
     payments: { cents: number }[];
   }[];
 };
+const reviewEvents: Record<string, string> = {
+  'mark-for-review': 'Marcado para revisión',
+  'mark-reviewed': 'Revisión administrativa completada',
+};
+
 const statuses: Record<string, string> = {
   awaiting_transfer: 'Pendiente de pago',
   discrepancy: 'Con diferencia',
-  reserved: 'Pendiente de control',
-  controlled: 'En Caja',
+  reserved: 'Pendiente de cobro (reserva)',
+  controlled: 'Pendiente de cobro',
   paid: 'Pagado',
   collected: 'Pagado',
   cancelled: 'Cancelado',
+  issued: 'Emitido',
 };
 function summaryStatus(sale: Summary['sales'][number]) {
   if (
@@ -43,10 +49,19 @@ function summaryStatus(sale: Summary['sales'][number]) {
   ) {
     return statuses[sale.status];
   }
+  if (
+    sale.channel === 'pos' &&
+    ['reserved', 'controlled'].includes(sale.status)
+  )
+    return 'Reserva anterior';
   const paid = sale.payments.reduce((sum, payment) => sum + payment.cents, 0);
-  if (sale.status === 'controlled' && paid >= sale.totalCents)
-    return 'Pagado · Pendiente de cierre';
-  if (sale.status === 'controlled' && !paid) return 'Pendiente de cobro';
+  if (
+    ['reserved', 'controlled'].includes(sale.status) &&
+    paid >= sale.totalCents
+  )
+    return 'Pagado · Pendiente de confirmación';
+  if (['reserved', 'controlled'].includes(sale.status) && !paid)
+    return 'Pendiente de cobro';
   const operational = statuses[sale.status] ?? sale.status;
   if (!paid) return operational;
   return (
@@ -64,13 +79,21 @@ const pesos = new Intl.NumberFormat('es-AR', {
 });
 const money = (cents: number) => pesos.format(cents / 100);
 
-type SaleDetail = Summary['sales'][number] & {
+type SaleDetail = Omit<Summary['sales'][number], 'payments'> & {
+  payments: {
+    id: string;
+    method: string;
+    cents: number;
+    reference?: string | null;
+    proofImage?: string | null;
+  }[];
   lines: {
     id: string;
     product: string;
     size: string;
     color: string;
     pattern?: string;
+    image?: string;
     quantity: number;
     unitCents: number;
   }[];
@@ -110,118 +133,6 @@ async function readSale<T>(path: string, body?: object): Promise<T> {
     );
   return result as T;
 }
-function DepotDeliveryForm({
-  sales,
-  onSaved,
-}: {
-  sales: Summary['sales'];
-  onSaved: (
-    result: { changed: number[]; skipped: number[] },
-    status: string,
-  ) => void;
-}) {
-  const [target, setTarget] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const eligible = (sale: Summary['sales'][number], next: string) =>
-    sale.channel === 'tiktok' &&
-    sale.status === 'paid' &&
-    depotTransitions[sale.deliveryStatus ?? '']?.includes(next);
-  const actions = [
-    ...new Set(
-      sales.flatMap((sale) =>
-        sale.channel === 'tiktok' && sale.status === 'paid'
-          ? (depotTransitions[sale.deliveryStatus ?? ''] ?? [])
-          : [],
-      ),
-    ),
-  ];
-  const compatible = sales.filter((sale) => eligible(sale, target));
-  const excluded = sales.filter((sale) => !eligible(sale, target));
-  if (!actions.length) return null;
-  return (
-    <form
-      className="sales-panel sales-fields"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (busy || !compatible.length) return;
-        const form = new FormData(event.currentTarget);
-        const at = String(form.get('effectiveAt') ?? '');
-        setBusy(true);
-        setError('');
-        try {
-          const result = await readSale<{
-            changed: number[];
-            skipped: number[];
-          }>('deliveries', {
-            ids: compatible.map(({ id }) => id),
-            status: target,
-            note: form.get('note'),
-            effectiveAt: at ? at + ':00-03:00' : undefined,
-          });
-          onSaved(
-            {
-              ...result,
-              skipped: [...excluded.map(({ id }) => id), ...result.skipped],
-            },
-            target,
-          );
-        } catch (cause) {
-          setError((cause as Error).message);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <h3>Actualizar entrega</h3>
-      <BackofficeSelect
-        label="Nuevo estado de entrega"
-        value={target}
-        onChange={setTarget}
-        disabled={busy}
-        options={[
-          { value: '', label: 'Seleccioná un estado' },
-          ...actions.map((value) => ({
-            value,
-            label: deliveryLabels[value] ?? value,
-          })),
-        ]}
-      />
-      {target && (
-        <>
-          <p>
-            {compatible.length} de {sales.length} tickets se pueden actualizar.
-          </p>
-          {!!excluded.length && (
-            <p>
-              Quedan fuera: {excluded.map(({ id }) => '#' + id).join(', ')}.
-            </p>
-          )}
-        </>
-      )}
-      <label>
-        Nota o referencia de transporte (opcional)
-        <input name="note" maxLength={500} disabled={busy} />
-      </label>
-      {(target === 'picked_up' || target === 'dispatched') && (
-        <label>
-          Fecha y hora efectiva (Argentina, opcional)
-          <input type="datetime-local" name="effectiveAt" disabled={busy} />
-        </label>
-      )}
-      <button
-        type="submit"
-        className="shipping-primary"
-        disabled={!compatible.length || busy}
-      >
-        <BusyLabel busy={busy} loading="Guardando…">
-          Guardar estado de entrega
-        </BusyLabel>
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </form>
-  );
-}
 export function SalesSummary() {
   const [filters, setFilters] = useState('');
   const [channel, setChannel] = useState('');
@@ -229,7 +140,6 @@ export function SalesSummary() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [delivery, setDelivery] = useState('');
-  const [selected, setSelected] = useState<number[]>([]);
   const [data, setData] = useState<Summary>();
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<SaleDetail>();
@@ -239,34 +149,69 @@ export function SalesSummary() {
   const [revision, setRevision] = useState(0);
   const detailDialog = useRef<HTMLDialogElement>(null);
 
-  function deliverySaved(
-    { changed, skipped }: { changed: number[]; skipped: number[] },
-    status: string,
-  ) {
-    setNotice(
-      'Entrega actualizada en ' +
-        changed.length +
-        ' ticket(s).' +
-        (skipped.length
-          ? ' Sin cambios: ' + skipped.map((id) => '#' + id).join(', ') + '.'
-          : ''),
-    );
-    setData(
-      (previous) =>
-        previous && {
-          ...previous,
-          sales: previous.sales.map((sale) =>
-            changed.includes(sale.id)
-              ? { ...sale, deliveryStatus: status }
-              : sale,
-          ),
-        },
-    );
-    setSelected([]);
-    setRevision((previous) => previous + 1);
+  async function changeReview(needsReview: boolean) {
+    if (!detail || saving) return;
+    const id = detail.id;
+    setSaving(true);
+    setDetailError('');
+    try {
+      await readSale('sales/' + id, {
+        action: needsReview ? 'mark-for-review' : 'mark-reviewed',
+      });
+      setData(
+        (previous) =>
+          previous && {
+            ...previous,
+            sales: previous.sales.map((sale) =>
+              sale.id === id ? { ...sale, needsReview } : sale,
+            ),
+          },
+      );
+      await openSale(id, true);
+    } catch (cause) {
+      setDetailError(
+        cause instanceof Error
+          ? cause.message
+          : 'No se pudo actualizar la revisión.',
+      );
+    } finally {
+      setSaving(false);
+    }
   }
+
+  const [printOrder, setPrintOrder] = useState<SaleDetail>();
+  const [confirmCancellation, setConfirmCancellation] = useState(false);
+  const canCancelPos =
+    detail?.channel === 'pos' &&
+    !detail.payments.length &&
+    ['issued', 'reserved', 'controlled', 'discrepancy'].includes(detail.status);
+
+  async function cancelPos() {
+    if (!detail || !canCancelPos || !confirmCancellation || saving) return;
+    setSaving(true);
+    setDetailError('');
+    try {
+      await readSale('sales/' + detail.id, { action: 'cancel' });
+      setConfirmCancellation(false);
+      setNotice('Ticket #' + detail.id + ' cancelado. Stock disponible.');
+      setRevision((previous) => previous + 1);
+      await openSale(detail.id, true);
+    } catch (cause) {
+      setDetailError((cause as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  const needsReview =
+    detail?.revisions
+      .filter((entry) => Object.hasOwn(reviewEvents, entry.action))
+      .at(-1)?.action === 'mark-for-review';
+
   async function openSale(id: number, refresh = false) {
-    if (!refresh) setDetail(undefined);
+    if (!refresh) {
+      setDetail(undefined);
+      setConfirmCancellation(false);
+    }
     setDetailError('');
     if (detailDialog.current && !detailDialog.current.open)
       detailDialog.current.showModal();
@@ -322,9 +267,37 @@ export function SalesSummary() {
     if (next === filters && nextPage === page) return;
     setData(undefined);
     setError('');
-    setSelected([]);
     setFilters(next);
     setPage(nextPage);
+  }
+  if (printOrder) {
+    return createPortal(
+      <OrderPrint
+        documentType="order"
+        id={printOrder.id}
+        date={date.format(new Date(printOrder.createdAt))}
+        payment="Transferencia"
+        orderStatus={
+          deliveryLabels[printOrder.deliveryStatus ?? ''] ??
+          summaryStatus(printOrder) ??
+          'Pagado'
+        }
+        shipping="A coordinar"
+        tiktokCustomer={printOrder.customerName}
+        lines={printOrder.lines.map((line) => ({
+          product: line.product,
+          size: line.size,
+          color: line.color,
+          quantity: line.quantity,
+          unitPrice: line.unitCents / 100,
+          pattern: line.pattern
+            ? { name: line.pattern, image: line.image }
+            : undefined,
+        }))}
+        close={() => setPrintOrder(undefined)}
+      />,
+      document.body,
+    );
   }
   return (
     <section className="orders-table backoffice-stack sales-summary">
@@ -442,7 +415,7 @@ export function SalesSummary() {
         <>
           <p>
             <strong>{data.total}</strong>{' '}
-            {data.total === 1 ? 'ticket' : 'tickets'} · Cobrado{' '}
+            {data.total === 1 ? 'ticket' : 'tickets'} · Cobros registrados{' '}
             <strong>{money(data.collectedCents)}</strong>
           </p>
           {!data.total ? (
@@ -454,7 +427,6 @@ export function SalesSummary() {
                   <thead>
                     <tr>
                       {[
-                        'Selección',
                         'Ticket',
                         'Fecha y hora',
                         'Canal',
@@ -464,7 +436,7 @@ export function SalesSummary() {
                         'Estado',
                         'Entrega',
                         'Total',
-                        'Cobrado',
+                        'Cobro registrado',
                       ].map((column) => (
                         <th key={column} scope="col">
                           {column}
@@ -474,25 +446,14 @@ export function SalesSummary() {
                   </thead>
                   <tbody>
                     {data.sales.map((sale) => (
-                      <tr key={sale.id}>
-                        <td className="sales-summary-selection">
-                          {sale.channel === 'tiktok' &&
-                            sale.status === 'paid' &&
-                            depotTransitions[sale.deliveryStatus ?? ''] && (
-                              <input
-                                type="checkbox"
-                                aria-label={'Seleccionar ticket #' + sale.id}
-                                checked={selected.includes(sale.id)}
-                                onChange={(event) =>
-                                  setSelected(
-                                    event.target.checked
-                                      ? [...selected, sale.id]
-                                      : selected.filter((id) => id !== sale.id),
-                                  )
-                                }
-                              />
-                            )}
-                        </td>
+                      <tr
+                        key={sale.id}
+                        className={
+                          sale.status === 'discrepancy' || sale.needsReview
+                            ? 'sales-summary-needs-review'
+                            : undefined
+                        }
+                      >
                         <th scope="row">
                           <button
                             type="button"
@@ -510,33 +471,28 @@ export function SalesSummary() {
                         <td>POS {sale.station}</td>
                         <td>{sale.seller}</td>
                         <td>{sale.customerName}</td>
-                        <td>{summaryStatus(sale)}</td>
+                        <td className="sales-summary-status">
+                          {summaryStatus(sale)}
+                        </td>
                         <td>
                           {deliveryLabels[sale.deliveryStatus ?? ''] ?? '—'}
                         </td>
                         <td>{money(sale.totalCents)}</td>
                         <td>
-                          {money(
-                            sale.payments.reduce(
-                              (sum, payment) => sum + payment.cents,
-                              0,
-                            ),
-                          )}
+                          {sale.channel === 'pos' && !sale.payments.length
+                            ? '—'
+                            : money(
+                                sale.payments.reduce(
+                                  (sum, payment) => sum + payment.cents,
+                                  0,
+                                ),
+                              )}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              {!!selected.length && (
-                <DepotDeliveryForm
-                  key={selected.join(',')}
-                  sales={data.sales.filter((sale) =>
-                    selected.includes(sale.id),
-                  )}
-                  onSaved={deliverySaved}
-                />
-              )}
               <BackofficePagination
                 page={data.page}
                 total={data.total}
@@ -563,194 +519,268 @@ export function SalesSummary() {
           if (saving) event.preventDefault();
         }}
       >
-        <form
-          className="sales-panel sales-fields"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (!detail || saving || detail.status !== 'discrepancy') return;
-            const form = new FormData(event.currentTarget);
-            setSaving(true);
-            setDetailError('');
-            try {
-              await readSale('sales/' + detail.id, {
-                action: 'resolve-difference',
-                reason: form.get('reason'),
-                quantities: detail.lines.map(({ id }) => ({
-                  lineId: id,
-                  quantity: Number(form.get(id)),
-                })),
-              });
-              setNotice(
-                'Ticket #' + detail.id + ' actualizado y devuelto a Control.',
-              );
-              detailDialog.current?.close();
-              setRevision((previous) => previous + 1);
-            } catch (cause) {
-              setDetailError(
-                cause instanceof TypeError
-                  ? 'No se pudo conectar para actualizar el detalle. Podés reintentar sin volver a guardar.'
-                  : (cause as Error).message,
-              );
-            } finally {
-              setSaving(false);
-            }
-          }}
-        >
-          <h2 id="sale-detail-title">
-            {detail ? 'Ticket #' + detail.id : 'Detalle de venta'}
-          </h2>
-          {!detail && !detailError && (
-            <LoadingStatus>Cargando ticket…</LoadingStatus>
-          )}
-          {detail && (
-            <>
-              <p>
-                <strong>{summaryStatus(detail)}</strong> · {detail.customerName}{' '}
-                · {money(detail.totalCents)}
-              </p>
-              {detail.deliveryStatus && (
+        <h2 id="sale-detail-title" className="sales-summary-title">
+          {detail ? 'Ticket #' + detail.id : 'Detalle de venta'}
+        </h2>
+        <div className="sales-summary-scroll">
+          <form
+            className="sales-panel sales-fields"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!detail || saving || detail.status !== 'discrepancy') return;
+              const form = new FormData(event.currentTarget);
+              setSaving(true);
+              setDetailError('');
+              try {
+                await readSale('sales/' + detail.id, {
+                  action: 'resolve-difference',
+                  reason: form.get('reason'),
+                  quantities: detail.lines.map(({ id }) => ({
+                    lineId: id,
+                    quantity: Number(form.get(id)),
+                  })),
+                });
+                setNotice(
+                  'Ticket #' +
+                    detail.id +
+                    ' actualizado. Ya podés revisar el pago.',
+                );
+                detailDialog.current?.close();
+                setRevision((previous) => previous + 1);
+              } catch (cause) {
+                setDetailError(
+                  cause instanceof TypeError
+                    ? 'No se pudo conectar para actualizar el detalle. Podés reintentar sin volver a guardar.'
+                    : (cause as Error).message,
+                );
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            {!detail && !detailError && (
+              <LoadingStatus>Cargando ticket…</LoadingStatus>
+            )}
+            {detail && (
+              <>
                 <p>
-                  Entrega:{' '}
-                  <strong>{deliveryLabels[detail.deliveryStatus]}</strong>
+                  <strong>{summaryStatus(detail)}</strong> ·{' '}
+                  {detail.customerName} · {money(detail.totalCents)}
                 </p>
-              )}
-              {detail.revisions.length > 0 && (
-                <section
-                  aria-label="Historial de cambios"
-                  className="backoffice-stack"
-                >
-                  <h3>Historial de cambios</h3>
-                  {detail.revisions.map((entry) => (
-                    <div className="control-ticket-summary" key={entry.id}>
-                      <p>
-                        <strong>
-                          {deliveryEvent(entry.action) ??
-                            (entry.action === 'report-difference'
-                              ? 'Diferencia informada'
-                              : 'Corrección')}
-                        </strong>{' '}
-                        · {entry.actorName} ·{' '}
-                        {date.format(new Date(entry.createdAt))}
-                      </p>
-                      {entry.reason && <p>{entry.reason}</p>}
-                      {entry.effectiveAt && (
+                {needsReview && (
+                  <p>
+                    <strong>Por revisar</strong>
+                  </p>
+                )}
+                {detail.deliveryStatus && (
+                  <p>
+                    Entrega:{' '}
+                    <strong>{deliveryLabels[detail.deliveryStatus]}</strong>
+                  </p>
+                )}
+                {(detail.channel === 'tiktok' ||
+                  detail.payments.length > 0) && (
+                  <SalePayments
+                    totalCents={detail.totalCents}
+                    payments={detail.payments}
+                  />
+                )}
+                {detail.revisions.length > 0 && (
+                  <section
+                    aria-label="Historial de cambios"
+                    className="backoffice-stack"
+                  >
+                    <h3>Historial de cambios</h3>
+                    {detail.revisions.map((entry) => (
+                      <div className="control-ticket-summary" key={entry.id}>
                         <p>
-                          Salida efectiva:{' '}
-                          {date.format(new Date(entry.effectiveAt))}
+                          <strong>
+                            {reviewEvents[entry.action] ??
+                              deliveryEvent(entry.action) ??
+                              (entry.action === 'finalize-tiktok'
+                                ? 'Venta TikTok finalizada'
+                                : undefined) ??
+                              (entry.action === 'cancel'
+                                ? 'Ticket cancelado'
+                                : undefined) ??
+                              (entry.action === 'confirm-external-payment'
+                                ? 'Cobro externo confirmado'
+                                : undefined) ??
+                              (entry.action === 'report-difference'
+                                ? 'Diferencia informada'
+                                : 'Corrección')}
+                          </strong>{' '}
+                          · {entry.actorName} ·{' '}
+                          {date.format(new Date(entry.createdAt))}
                         </p>
-                      )}
-                      {entry.changes.map((line) => (
-                        <p key={line.sku}>
-                          {line.product} · {line.sku} · {line.from} → {line.to}
-                        </p>
-                      ))}
-                    </div>
-                  ))}
-                </section>
-              )}
-              <div className="sales-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Producto y variante</th>
-                      <th>Precio unitario</th>
-                      <th>Cantidad</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detail.lines.map((line) => (
-                      <tr key={line.id}>
-                        <td>
-                          <strong>{line.product}</strong>
-                          <br />
-                          {[line.size, line.pattern, line.color]
-                            .filter(Boolean)
-                            .join(' / ')}
-                        </td>
-                        <td>{money(line.unitCents)}</td>
-                        <td>
-                          {detail.status === 'discrepancy' ? (
-                            <QuantityInput
-                              name={line.id}
-                              min={0}
-                              max={10000}
-                              required
-                              defaultValue={line.quantity}
-                              aria-label={
-                                'Cantidad ' +
-                                [
-                                  line.product,
-                                  line.size,
-                                  line.pattern,
-                                  line.color,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' / ')
-                              }
-                            />
-                          ) : (
-                            line.quantity
-                          )}
-                        </td>
-                      </tr>
+                        {entry.reason && <p>{entry.reason}</p>}
+                        {entry.effectiveAt && (
+                          <p>
+                            Salida efectiva:{' '}
+                            {date.format(new Date(entry.effectiveAt))}
+                          </p>
+                        )}
+                        {entry.changes.map((line) => (
+                          <p key={line.sku}>
+                            {line.product} · {line.sku} · {line.from} →{' '}
+                            {line.to}
+                          </p>
+                        ))}
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </section>
+                )}
+                <div className="sales-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Producto y variante</th>
+                        <th>Precio unitario</th>
+                        <th>Cantidad</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detail.lines.map((line) => (
+                        <tr key={line.id}>
+                          <td>
+                            <strong>{line.product}</strong>
+                            <br />
+                            {[line.size, line.pattern, line.color]
+                              .filter(Boolean)
+                              .join(' / ')}
+                          </td>
+                          <td>{money(line.unitCents)}</td>
+                          <td>
+                            {detail.status === 'discrepancy' ? (
+                              <QuantityInput
+                                name={line.id}
+                                min={0}
+                                max={10000}
+                                required
+                                defaultValue={line.quantity}
+                                aria-label={
+                                  'Cantidad ' +
+                                  [
+                                    line.product,
+                                    line.size,
+                                    line.pattern,
+                                    line.color,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' / ')
+                                }
+                              />
+                            ) : (
+                              line.quantity
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {detail.status === 'discrepancy' && (
+                  <label className="sales-resolution-reason">
+                    Motivo de la resolución
+                    <textarea name="reason" rows={3} maxLength={500} required />
+                  </label>
+                )}
+              </>
+            )}
+            {detailError && (
+              <div className="sales-cart-actions">
+                <p role="alert">{detailError}</p>
+                {detail && (
+                  <button
+                    type="button"
+                    onClick={() => void openSale(detail.id, true)}
+                  >
+                    Recargar detalle
+                  </button>
+                )}
               </div>
-              {detail.status === 'discrepancy' && (
-                <label>
-                  Motivo de la resolución
-                  <textarea name="reason" rows={3} maxLength={500} required />
-                </label>
-              )}
-            </>
-          )}
-          {detailError && (
+            )}
+            {canCancelPos && confirmCancellation && (
+              <fieldset className="sales-fields" disabled={saving}>
+                <legend>Cancelar ticket #{detail.id}</legend>
+                <p>
+                  El ticket quedará cancelado y las prendas volverán a estar
+                  disponibles.
+                </p>
+                <div className="sales-cart-actions">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCancellation(false)}
+                  >
+                    Volver
+                  </button>
+                  <button
+                    type="button"
+                    className="shipping-primary"
+                    onClick={() => void cancelPos()}
+                  >
+                    <BusyLabel busy={saving} loading="Cancelando…">
+                      Confirmar cancelación
+                    </BusyLabel>
+                  </button>
+                </div>
+              </fieldset>
+            )}
             <div className="sales-cart-actions">
-              <p role="alert">{detailError}</p>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => detailDialog.current?.close()}
+              >
+                Cerrar
+              </button>
               {detail && (
                 <button
                   type="button"
-                  onClick={() => void openSale(detail.id, true)}
+                  disabled={saving}
+                  onClick={() => void changeReview(!needsReview)}
                 >
-                  Recargar detalle
+                  {needsReview
+                    ? 'Marcar como revisado'
+                    : 'Marcar para revisión'}
+                </button>
+              )}
+              {detail?.channel === 'tiktok' &&
+                ['paid', 'collected'].includes(detail.status) && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      detailDialog.current?.close();
+                      setPrintOrder(detail);
+                    }}
+                  >
+                    Imprimir pedido
+                  </button>
+                )}
+              {canCancelPos && !confirmCancellation && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setConfirmCancellation(true)}
+                >
+                  Cancelar ticket
+                </button>
+              )}
+              {detail?.status === 'discrepancy' && (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="shipping-primary"
+                >
+                  <BusyLabel busy={saving} loading="Guardando…">
+                    Guardar y devolver a Control
+                  </BusyLabel>
                 </button>
               )}
             </div>
-          )}
-          <div className="sales-cart-actions">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => detailDialog.current?.close()}
-            >
-              Cerrar
-            </button>
-            {detail?.status === 'discrepancy' && (
-              <button
-                type="submit"
-                disabled={saving}
-                className="shipping-primary"
-              >
-                <BusyLabel busy={saving} loading="Guardando…">
-                  Guardar y devolver a Control
-                </BusyLabel>
-              </button>
-            )}
-          </div>
-        </form>
-        {detail && (
-          <DepotDeliveryForm
-            key={detail.id + ':' + detail.deliveryStatus}
-            sales={[detail]}
-            onSaved={(result, next) => {
-              deliverySaved(result, next);
-              if (result.changed.includes(detail.id))
-                setDetail({ ...detail, deliveryStatus: next });
-              void openSale(detail.id, true);
-            }}
-          />
-        )}
+          </form>
+        </div>
       </dialog>
     </section>
   );

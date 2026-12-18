@@ -104,3 +104,7 @@
     break-inside: avoid;
   }
 }
+
+body:has(> .order-print) > #root {
+  display: none;
+}
